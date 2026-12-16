@@ -63,11 +63,13 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-o
 .ov-dst .id{font:700 16px/1 var(--code);color:var(--magenta)}
 .ov-dst .v{font:700 26px/1.05 var(--num);color:var(--text)}
 .ov-dst .u{font-size:12px;color:var(--dim)}
+.ov-dst .s{font-size:12px;color:var(--dim);margin-top:2px}
 .ov-rng{left:6px;bottom:8px;font:400 12px/1.3 var(--ui);color:var(--dim)}
 .ov-rng b{color:var(--text);font-weight:700;font-size:14px}
 .mapbtns{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
 .mapbtns button{min-width:44px;height:44px;padding:0 10px;border:1px solid #3a424e;background:rgba(0,0,0,.72);color:var(--text);font:700 15px/1 var(--code);border-radius:4px}
-.mapbtns button.on{border-color:var(--cyan);color:var(--cyan)}
+.mapbtns button.on,.viewbtn.on{border-color:var(--cyan);color:var(--cyan)}
+.viewbtn{position:absolute;right:10px;bottom:62px;min-width:44px;height:44px;padding:0 10px;border:1px solid #3a424e;background:rgba(0,0,0,.72);color:var(--text);font:700 15px/1 var(--code);border-radius:4px}
 .mapmsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(82%,340px);text-align:center;background:rgba(0,0,0,.82);border:1px solid var(--amber);padding:14px 16px;color:var(--text)}
 .mapmsg button{margin-top:10px;border:1px solid var(--cyan);color:var(--cyan);padding:9px 16px;border-radius:4px}
 
@@ -145,8 +147,9 @@ h2{font:700 14px/1.2 var(--ui);margin:16px 0 6px;color:var(--text)}
     <canvas id="map"></canvas>
     <div class="ov ov-gs"><div class="lab">GS</div><div><span class="v" id="gsV">---</span> <span class="u" id="gsU">km/h</span></div><div class="alt2" id="gsS"></div></div>
     <div class="ov ov-trk"><div class="lab">TRK</div><div class="v" id="trkV">---°</div></div>
-    <div class="ov ov-dst"><div class="id" id="dstId">ICN</div><div><span class="v" id="dstV">---</span> <span class="u" id="dstU">km</span></div></div>
+    <div class="ov ov-dst"><div class="id" id="dstId">ICN</div><div><span class="v" id="dstV">---</span> <span class="u" id="dstU">km</span></div><div class="s" id="dstS"></div></div>
     <div class="ov ov-rng"><b id="rngV">2 000 km</b><br><span id="rngS">ring radius</span></div>
+    <button class="viewbtn" id="bView" aria-label="Switch between flat map and 3D globe">3D</button>
     <div class="mapbtns">
       <button id="bOrient" aria-label="Switch between north up and track up">N↑</button>
       <button id="bFit" aria-label="Fit destination on the map">Fit</button>
@@ -166,7 +169,7 @@ h2{font:700 14px/1.2 var(--ui);margin:16px 0 6px;color:var(--text)}
       <div><div class="lab">Altitude</div><div class="v" id="altV">--</div><div class="s" id="altS">&nbsp;</div></div>
       <div><div class="lab">Climb or descent</div><div class="v" id="vsV">--</div><div class="s" id="vsS">&nbsp;</div></div>
       <div><div class="lab" id="brgL">Bearing to ICN</div><div class="v" id="brgV">--</div><div class="s" id="brgS">&nbsp;</div></div>
-      <div><div class="lab">Off the direct line</div><div class="v" id="xtkV">--</div><div class="s" id="xtkS">&nbsp;</div></div>
+      <div><div class="lab" id="xtkL">Off the direct line</div><div class="v" id="xtkV">--</div><div class="s" id="xtkS">&nbsp;</div></div>
     </div>
 
     <div class="prog" id="prog" hidden>
@@ -188,13 +191,15 @@ h2{font:700 14px/1.2 var(--ui);margin:16px 0 6px;color:var(--text)}
     <h2>Settings</h2>
     <div class="set">
       <button id="sOrigin">Departed from: not set</button>
+      <button id="sRoute" hidden>Route: auto</button>
       <button id="sUnits">Units: metric</button>
       <button id="sWake">Keep screen on</button>
       <button id="sDemo">Run demo flight</button>
       <button id="sTrail">Clear flown path</button>
     </div>
     <p class="note" id="offNote"></p>
-    <p class="note">Distance, bearing and arrival time assume a straight great-circle path at the current ground speed. Real routes are longer, so expect the arrival time to drift later. Not for real navigation.</p>
+    <p class="note" id="verNote"></p>
+    <p class="note">Arrival time is the distance left along the route divided by the current ground speed. Built-in airline routes are approximate, and without one the path is the straight great-circle line. The shaded side of the map is night. Not for real navigation.</p>
   </section>
 </div>
 
@@ -205,7 +210,7 @@ h2{font:700 14px/1.2 var(--ui);margin:16px 0 6px;color:var(--text)}
   <ul class="results" id="shR"></ul>
 </div>
 
-<script>var G=(()=>{var bn=Object.defineProperty;var Le=Object.getOwnPropertyDescriptor;var Ie=Object.getOwnPropertyNames;var ke=Object.prototype.hasOwnProperty;var Te=(n,t)=>{for(var r in t)bn(n,r,{get:t[r],enumerable:!0})},Ge=(n,t,r,e)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of Ie(t))!ke.call(n,i)&&i!==r&&bn(n,i,{get:()=>t[i],enumerable:!(e=Le(t,i))||e.enumerable});return n};var Fe=n=>Ge(bn({},"__esModule",{value:!0}),n);var Zr={};Te(Zr,{feature:()=>Rt,geoAzimuthalEquidistant:()=>$e,geoCircle:()=>ue,geoDistance:()=>ae,geoGraticule10:()=>se,geoPath:()=>xe,merge:()=>$t,mesh:()=>At});function Cn(n,t){return n==null||t==null?NaN:n<t?-1:n>t?1:n>=t?0:NaN}function De(n,t){return n==null||t==null?NaN:t<n?-1:t>n?1:t>=n?0:NaN}function Nt(n){let t,r,e;n.length!==2?(t=Cn,r=(l,s)=>Cn(n(l),s),e=(l,s)=>n(l)-s):(t=n===Cn||n===De?n:Oe,r=n,e=n);function i(l,s,a=0,u=l.length){if(a<u){if(t(s,s)!==0)return u;do{let f=a+u>>>1;r(l[f],s)<0?a=f+1:u=f}while(a<u)}return a}function o(l,s,a=0,u=l.length){if(a<u){if(t(s,s)!==0)return u;do{let f=a+u>>>1;r(l[f],s)<=0?a=f+1:u=f}while(a<u)}return a}function c(l,s,a=0,u=l.length){let f=i(l,s,a,u-1);return f>a&&e(l[f-1],s)>-e(l[f],s)?f-1:f}return{left:i,center:c,right:o}}function Oe(){return 0}function Xe(n){return n===null?NaN:+n}var qt=Nt(Cn),Vr=qt.right,Wr=qt.left,Hr=Nt(Xe).center;var Jr=zt(Ct),Kr=zt(Ye);function zt(n){return function(t,r,e=r){if(!((r=+r)>=0))throw new RangeError("invalid rx");if(!((e=+e)>=0))throw new RangeError("invalid ry");let{data:i,width:o,height:c}=t;if(!((o=Math.floor(o))>=0))throw new RangeError("invalid width");if(!((c=Math.floor(c!==void 0?c:i.length/o))>=0))throw new RangeError("invalid height");if(!o||!c||!r&&!e)return t;let l=r&&n(r),s=e&&n(e),a=i.slice();return l&&s?(cn(l,a,i,o,c),cn(l,i,a,o,c),cn(l,a,i,o,c),ln(s,i,a,o,c),ln(s,a,i,o,c),ln(s,i,a,o,c)):l?(cn(l,i,a,o,c),cn(l,a,i,o,c),cn(l,i,a,o,c)):s&&(ln(s,i,a,o,c),ln(s,a,i,o,c),ln(s,i,a,o,c)),t}}function cn(n,t,r,e,i){for(let o=0,c=e*i;o<c;)n(t,r,o,o+=e,1)}function ln(n,t,r,e,i){for(let o=0,c=e*i;o<e;++o)n(t,r,o,o+c,e)}function Ye(n){let t=Ct(n);return(r,e,i,o,c)=>{i<<=2,o<<=2,c<<=2,t(r,e,i+0,o+0,c),t(r,e,i+1,o+1,c),t(r,e,i+2,o+2,c),t(r,e,i+3,o+3,c)}}function Ct(n){let t=Math.floor(n);if(t===n)return je(n);let r=n-t,e=2*n+1;return(i,o,c,l,s)=>{if(!((l-=s)>=c))return;let a=t*o[c],u=s*t,f=u+s;for(let h=c,g=c+u;h<g;h+=s)a+=o[Math.min(l,h)];for(let h=c,g=l;h<=g;h+=s)a+=o[Math.min(l,h+u)],i[h]=(a+r*(o[Math.max(c,h-f)]+o[Math.min(l,h+f)]))/e,a-=o[Math.max(c,h-u)]}}function je(n){let t=2*n+1;return(r,e,i,o,c)=>{if(!((o-=c)>=i))return;let l=n*e[i],s=c*n;for(let a=i,u=i+s;a<u;a+=c)l+=e[Math.min(o,a)];for(let a=i,u=o;a<=u;a+=c)l+=e[Math.min(o,a+s)],r[a]=l/t,l-=e[Math.max(i,a-s)]}}var B=class{constructor(){this._partials=new Float64Array(32),this._n=0}add(t){let r=this._partials,e=0;for(let i=0;i<this._n&&i<32;i++){let o=r[i],c=t+o,l=Math.abs(t)<Math.abs(o)?t-(c-o):o-(c-t);l&&(r[e++]=l),t=c}return r[e]=t,this._n=e+1,this}valueOf(){let t=this._partials,r=this._n,e,i,o,c=0;if(r>0){for(c=t[--r];r>0&&(e=c,i=t[--r],c=e+i,o=i-(c-e),!o););r>0&&(o<0&&t[r-1]<0||o>0&&t[r-1]>0)&&(i=o*2,e=c+i,i==e-c&&(c=e))}return c}};var Be=Array.prototype,Qr=Be.slice;var br=Math.sqrt(50),_r=Math.sqrt(10),ni=Math.sqrt(2);function*Ze(n){for(let t of n)yield*t}function _n(n){return Array.from(Ze(n))}function en(n,t,r){n=+n,t=+t,r=(i=arguments.length)<2?(t=n,n=0,1):i<3?1:+r;for(var e=-1,i=Math.max(0,Math.ceil((t-n)/r))|0,o=new Array(i);++e<i;)o[e]=n+e*r;return o}var ti=Ue(Math.random);function Ue(n){return function(r,e=0,i=r.length){let o=i-(e=+e);for(;o;){let c=n()*o--|0,l=r[o+e];r[o+e]=r[c+e],r[c+e]=l}return r}}var $=1e-6,_t=1e-12,q=Math.PI,X=q/2,Lt=q/4,V=q*2,W=180/q,F=q/180,L=Math.abs,Nn=Math.atan,on=Math.atan2,N=Math.cos,Ln=Math.ceil,ne=Math.exp;var te=Math.log;var R=Math.sin,Ve=Math.sign||function(n){return n>0?1:n<0?-1:0},H=Math.sqrt,ee=Math.tan;function re(n){return n>1?0:n<-1?q:Math.acos(n)}function Q(n){return n>1?X:n<-1?-X:Math.asin(n)}function O(){}function Xn(n,t){n&&kt.hasOwnProperty(n.type)&&kt[n.type](n,t)}var It={Feature:function(n,t){Xn(n.geometry,t)},FeatureCollection:function(n,t){for(var r=n.features,e=-1,i=r.length;++e<i;)Xn(r[e].geometry,t)}},kt={Sphere:function(n,t){t.sphere()},Point:function(n,t){n=n.coordinates,t.point(n[0],n[1],n[2])},MultiPoint:function(n,t){for(var r=n.coordinates,e=-1,i=r.length;++e<i;)n=r[e],t.point(n[0],n[1],n[2])},LineString:function(n,t){it(n.coordinates,t,0)},MultiLineString:function(n,t){for(var r=n.coordinates,e=-1,i=r.length;++e<i;)it(r[e],t,0)},Polygon:function(n,t){Tt(n.coordinates,t)},MultiPolygon:function(n,t){for(var r=n.coordinates,e=-1,i=r.length;++e<i;)Tt(r[e],t)},GeometryCollection:function(n,t){for(var r=n.geometries,e=-1,i=r.length;++e<i;)Xn(r[e],t)}};function it(n,t,r){var e=-1,i=n.length-r,o;for(t.lineStart();++e<i;)o=n[e],t.point(o[0],o[1],o[2]);t.lineEnd()}function Tt(n,t){var r=-1,e=n.length;for(t.polygonStart();++r<e;)it(n[r],t,1);t.polygonEnd()}function rn(n,t){n&&It.hasOwnProperty(n.type)?It[n.type](n,t):Xn(n,t)}var ii=new B,oi=new B;function ot(n){return[on(n[1],n[0]),Q(n[2])]}function hn(n){var t=n[0],r=n[1],e=N(r);return[e*N(t),e*R(t),R(r)]}function In(n,t){return n[0]*t[0]+n[1]*t[1]+n[2]*t[2]}function Yn(n,t){return[n[1]*t[2]-n[2]*t[1],n[2]*t[0]-n[0]*t[2],n[0]*t[1]-n[1]*t[0]]}function nt(n,t){n[0]+=t[0],n[1]+=t[1],n[2]+=t[2]}function kn(n,t){return[n[0]*t,n[1]*t,n[2]*t]}function ut(n){var t=H(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);n[0]/=t,n[1]/=t,n[2]/=t}function an(n){return function(){return n}}function ft(n,t){function r(e,i){return e=n(e,i),t(e[0],e[1])}return n.invert&&t.invert&&(r.invert=function(e,i){return e=t.invert(e,i),e&&n.invert(e[0],e[1])}),r}function ct(n,t){return L(n)>q&&(n-=Math.round(n/V)*V),[n,t]}ct.invert=ct;function ie(n,t,r){return(n%=V)?t||r?ft(Ft(n),Dt(t,r)):Ft(n):t||r?Dt(t,r):ct}function Gt(n){return function(t,r){return t+=n,L(t)>q&&(t-=Math.round(t/V)*V),[t,r]}}function Ft(n){var t=Gt(n);return t.invert=Gt(-n),t}function Dt(n,t){var r=N(n),e=R(n),i=N(t),o=R(t);function c(l,s){var a=N(s),u=N(l)*a,f=R(l)*a,h=R(s),g=h*r+u*e;return[on(f*i-g*o,u*r-h*e),Q(g*i+f*o)]}return c.invert=function(l,s){var a=N(s),u=N(l)*a,f=R(l)*a,h=R(s),g=h*i-f*o;return[on(f*i+h*o,u*r+g*e),Q(g*r-u*e)]},c}function oe(n,t,r,e,i,o){if(r){var c=N(t),l=R(t),s=e*r;i==null?(i=t+e*V,o=t-s/2):(i=Ot(c,i),o=Ot(c,o),(e>0?i<o:i>o)&&(i+=e*V));for(var a,u=i;e>0?u>o:u<o;u-=s)a=ot([c,-l*N(u),-l*R(u)]),n.point(a[0],a[1])}}function Ot(n,t){t=hn(t),t[0]-=n,ut(t);var r=re(-t[1]);return((-t[2]<0?-r:r)+V-$)%V}function ue(){var n=an([0,0]),t=an(90),r=an(2),e,i,o={point:c};function c(s,a){e.push(s=i(s,a)),s[0]*=W,s[1]*=W}function l(){var s=n.apply(this,arguments),a=t.apply(this,arguments)*F,u=r.apply(this,arguments)*F;return e=[],i=ie(-s[0]*F,-s[1]*F,0).invert,oe(o,a,u,1),s={type:"Polygon",coordinates:[e]},e=i=null,s}return l.center=function(s){return arguments.length?(n=typeof s=="function"?s:an([+s[0],+s[1]]),l):n},l.radius=function(s){return arguments.length?(t=typeof s=="function"?s:an(+s),l):t},l.precision=function(s){return arguments.length?(r=typeof s=="function"?s:an(+s),l):r},l}function fe(){var n=[],t;return{point:function(r,e,i){t.push([r,e,i])},lineStart:function(){n.push(t=[])},lineEnd:O,rejoin:function(){n.length>1&&n.push(n.pop().concat(n.shift()))},result:function(){var r=n;return n=[],t=null,r}}}function Fn(n,t){return L(n[0]-t[0])<$&&L(n[1]-t[1])<$}function Tn(n,t,r,e){this.x=n,this.z=t,this.o=r,this.e=e,this.v=!1,this.n=this.p=null}function ce(n,t,r,e,i){var o=[],c=[],l,s;if(n.forEach(function(p){if(!((w=p.length-1)<=0)){var w,m=p[0],y=p[w],M;if(Fn(m,y)){if(!m[2]&&!y[2]){for(i.lineStart(),l=0;l<w;++l)i.point((m=p[l])[0],m[1]);i.lineEnd();return}y[0]+=2*$}o.push(M=new Tn(m,p,null,!0)),c.push(M.o=new Tn(m,null,M,!1)),o.push(M=new Tn(y,p,null,!1)),c.push(M.o=new Tn(y,null,M,!0))}}),!!o.length){for(c.sort(t),Xt(o),Xt(c),l=0,s=c.length;l<s;++l)c[l].e=r=!r;for(var a=o[0],u,f;;){for(var h=a,g=!0;h.v;)if((h=h.n)===a)return;u=h.z,i.lineStart();do{if(h.v=h.o.v=!0,h.e){if(g)for(l=0,s=u.length;l<s;++l)i.point((f=u[l])[0],f[1]);else e(h.x,h.n.x,1,i);h=h.n}else{if(g)for(u=h.p.z,l=u.length-1;l>=0;--l)i.point((f=u[l])[0],f[1]);else e(h.x,h.p.x,-1,i);h=h.p}h=h.o,u=h.z,g=!g}while(!h.v);i.lineEnd()}}}function Xt(n){if(t=n.length){for(var t,r=0,e=n[0],i;++r<t;)e.n=i=n[r],i.p=e,e=i;e.n=i=n[0],i.p=e}}function tt(n){return L(n[0])<=q?n[0]:Ve(n[0])*((L(n[0])+q)%V-q)}function We(n,t){var r=tt(t),e=t[1],i=R(e),o=[R(r),-N(r),0],c=0,l=0,s=new B;i===1?e=X+$:i===-1&&(e=-X-$);for(var a=0,u=n.length;a<u;++a)if(h=(f=n[a]).length)for(var f,h,g=f[h-1],p=tt(g),w=g[1]/2+Lt,m=R(w),y=N(w),M=0;M<h;++M,p=E,m=P,y=I,g=v){var v=f[M],E=tt(v),x=v[1]/2+Lt,P=R(x),I=N(x),z=E-p,C=z>=0?1:-1,T=C*z,S=T>q,Y=m*P;if(s.add(on(Y*C*R(T),y*I+Y*N(T))),c+=S?z+C*V:z,S^p>=r^E>=r){var G=Yn(hn(g),hn(v));ut(G);var k=Yn(o,G);ut(k);var d=(S^z>=0?-1:1)*Q(k[2]);(e>d||e===d&&(G[0]||G[1]))&&(l+=S^z>=0?1:-1)}}return(c<-$||c<$&&s<-_t)^l&1}function le(n,t,r,e){return function(i){var o=t(i),c=fe(),l=t(c),s=!1,a,u,f,h={point:g,lineStart:w,lineEnd:m,polygonStart:function(){h.point=y,h.lineStart=M,h.lineEnd=v,u=[],a=[]},polygonEnd:function(){h.point=g,h.lineStart=w,h.lineEnd=m,u=_n(u);var E=We(a,e);u.length?(s||(i.polygonStart(),s=!0),ce(u,Je,E,r,i)):E&&(s||(i.polygonStart(),s=!0),i.lineStart(),r(null,null,1,i),i.lineEnd()),s&&(i.polygonEnd(),s=!1),u=a=null},sphere:function(){i.polygonStart(),i.lineStart(),r(null,null,1,i),i.lineEnd(),i.polygonEnd()}};function g(E,x){n(E,x)&&i.point(E,x)}function p(E,x){o.point(E,x)}function w(){h.point=p,o.lineStart()}function m(){h.point=g,o.lineEnd()}function y(E,x){f.push([E,x]),l.point(E,x)}function M(){l.lineStart(),f=[]}function v(){y(f[0][0],f[0][1]),l.lineEnd();var E=l.clean(),x=c.result(),P,I=x.length,z,C,T;if(f.pop(),a.push(f),f=null,!!I){if(E&1){if(C=x[0],(z=C.length-1)>0){for(s||(i.polygonStart(),s=!0),i.lineStart(),P=0;P<z;++P)i.point((T=C[P])[0],T[1]);i.lineEnd()}return}I>1&&E&2&&x.push(x.pop().concat(x.shift())),u.push(x.filter(He))}}return h}}function He(n){return n.length>1}function Je(n,t){return((n=n.x)[0]<0?n[1]-X-$:X-n[1])-((t=t.x)[0]<0?t[1]-X-$:X-t[1])}var Yt=le(function(){return!0},Ke,be,[-q,-X]);function Ke(n){var t=NaN,r=NaN,e=NaN,i;return{lineStart:function(){n.lineStart(),i=1},point:function(o,c){var l=o>0?q:-q,s=L(o-t);L(s-q)<$?(n.point(t,r=(r+c)/2>0?X:-X),n.point(e,r),n.lineEnd(),n.lineStart(),n.point(l,r),n.point(o,r),i=0):e!==l&&s>=q&&(L(t-e)<$&&(t-=e*$),L(o-l)<$&&(o-=l*$),r=Qe(t,r,o,c),n.point(e,r),n.lineEnd(),n.lineStart(),n.point(l,r),i=0),n.point(t=o,r=c),e=l},lineEnd:function(){n.lineEnd(),t=r=NaN},clean:function(){return 2-i}}}function Qe(n,t,r,e){var i,o,c=R(n-r);return L(c)>$?Nn((R(t)*(o=N(e))*R(r)-R(e)*(i=N(t))*R(n))/(i*o*c)):(t+e)/2}function be(n,t,r,e){var i;if(n==null)i=r*X,e.point(-q,i),e.point(0,i),e.point(q,i),e.point(q,0),e.point(q,-i),e.point(0,-i),e.point(-q,-i),e.point(-q,0),e.point(-q,i);else if(L(n[0]-t[0])>$){var o=n[0]<t[0]?q:-q;i=r*o/2,e.point(-o,i),e.point(0,i),e.point(o,i)}else e.point(t[0],t[1])}function _e(n){var t=N(n),r=2*F,e=t>0,i=L(t)>$;function o(u,f,h,g){oe(g,n,r,h,u,f)}function c(u,f){return N(u)*N(f)>t}function l(u){var f,h,g,p,w;return{lineStart:function(){p=g=!1,w=1},point:function(m,y){var M=[m,y],v,E=c(m,y),x=e?E?0:a(m,y):E?a(m+(m<0?q:-q),y):0;if(!f&&(p=g=E)&&u.lineStart(),E!==g&&(v=s(f,M),(!v||Fn(f,v)||Fn(M,v))&&(M[2]=1)),E!==g)w=0,E?(u.lineStart(),v=s(M,f),u.point(v[0],v[1])):(v=s(f,M),u.point(v[0],v[1],2),u.lineEnd()),f=v;else if(i&&f&&e^E){var P;!(x&h)&&(P=s(M,f,!0))&&(w=0,e?(u.lineStart(),u.point(P[0][0],P[0][1]),u.point(P[1][0],P[1][1]),u.lineEnd()):(u.point(P[1][0],P[1][1]),u.lineEnd(),u.lineStart(),u.point(P[0][0],P[0][1],3)))}E&&(!f||!Fn(f,M))&&u.point(M[0],M[1]),f=M,g=E,h=x},lineEnd:function(){g&&u.lineEnd(),f=null},clean:function(){return w|(p&&g)<<1}}}function s(u,f,h){var g=hn(u),p=hn(f),w=[1,0,0],m=Yn(g,p),y=In(m,m),M=m[0],v=y-M*M;if(!v)return!h&&u;var E=t*y/v,x=-t*M/v,P=Yn(w,m),I=kn(w,E),z=kn(m,x);nt(I,z);var C=P,T=In(I,C),S=In(C,C),Y=T*T-S*(In(I,I)-1);if(!(Y<0)){var G=H(Y),k=kn(C,(-T-G)/S);if(nt(k,I),k=ot(k),!h)return k;var d=u[0],A=f[0],D=u[1],j=f[1],Z;A<d&&(Z=d,d=A,A=Z);var vn=A-d,b=L(vn-q)<$,tn=b||vn<$;if(!b&&j<D&&(Z=D,D=j,j=Z),tn?b?D+j>0^k[1]<(L(k[0]-d)<$?D:j):D<=k[1]&&k[1]<=j:vn>q^(d<=k[0]&&k[0]<=A)){var _=kn(C,(-T+G)/S);return nt(_,I),[k,ot(_)]}}}function a(u,f){var h=e?n:q-n,g=0;return u<-h?g|=1:u>h&&(g|=2),f<-h?g|=4:f>h&&(g|=8),g}return le(c,l,o,e?[0,-n]:[-q,n-q])}function nr(n,t,r,e,i,o){var c=n[0],l=n[1],s=t[0],a=t[1],u=0,f=1,h=s-c,g=a-l,p;if(p=r-c,!(!h&&p>0)){if(p/=h,h<0){if(p<u)return;p<f&&(f=p)}else if(h>0){if(p>f)return;p>u&&(u=p)}if(p=i-c,!(!h&&p<0)){if(p/=h,h<0){if(p>f)return;p>u&&(u=p)}else if(h>0){if(p<u)return;p<f&&(f=p)}if(p=e-l,!(!g&&p>0)){if(p/=g,g<0){if(p<u)return;p<f&&(f=p)}else if(g>0){if(p>f)return;p>u&&(u=p)}if(p=o-l,!(!g&&p<0)){if(p/=g,g<0){if(p>f)return;p>u&&(u=p)}else if(g>0){if(p<u)return;p<f&&(f=p)}return u>0&&(n[0]=c+u*h,n[1]=l+u*g),f<1&&(t[0]=c+f*h,t[1]=l+f*g),!0}}}}}var mn=1e9,Gn=-mn;function tr(n,t,r,e){function i(a,u){return n<=a&&a<=r&&t<=u&&u<=e}function o(a,u,f,h){var g=0,p=0;if(a==null||(g=c(a,f))!==(p=c(u,f))||s(a,u)<0^f>0)do h.point(g===0||g===3?n:r,g>1?e:t);while((g=(g+f+4)%4)!==p);else h.point(u[0],u[1])}function c(a,u){return L(a[0]-n)<$?u>0?0:3:L(a[0]-r)<$?u>0?2:1:L(a[1]-t)<$?u>0?1:0:u>0?3:2}function l(a,u){return s(a.x,u.x)}function s(a,u){var f=c(a,1),h=c(u,1);return f!==h?f-h:f===0?u[1]-a[1]:f===1?a[0]-u[0]:f===2?a[1]-u[1]:u[0]-a[0]}return function(a){var u=a,f=fe(),h,g,p,w,m,y,M,v,E,x,P,I={point:z,lineStart:Y,lineEnd:G,polygonStart:T,polygonEnd:S};function z(d,A){i(d,A)&&u.point(d,A)}function C(){for(var d=0,A=0,D=g.length;A<D;++A)for(var j=g[A],Z=1,vn=j.length,b=j[0],tn,_,zn=b[0],fn=b[1];Z<vn;++Z)tn=zn,_=fn,b=j[Z],zn=b[0],fn=b[1],_<=e?fn>e&&(zn-tn)*(e-_)>(fn-_)*(n-tn)&&++d:fn<=e&&(zn-tn)*(e-_)<(fn-_)*(n-tn)&&--d;return d}function T(){u=f,h=[],g=[],P=!0}function S(){var d=C(),A=P&&d,D=(h=_n(h)).length;(A||D)&&(a.polygonStart(),A&&(a.lineStart(),o(null,null,1,a),a.lineEnd()),D&&ce(h,l,d,o,a),a.polygonEnd()),u=a,h=g=p=null}function Y(){I.point=k,g&&g.push(p=[]),x=!0,E=!1,M=v=NaN}function G(){h&&(k(w,m),y&&E&&f.rejoin(),h.push(f.result())),I.point=z,E&&u.lineEnd()}function k(d,A){var D=i(d,A);if(g&&p.push([d,A]),x)w=d,m=A,y=D,x=!1,D&&(u.lineStart(),u.point(d,A));else if(D&&E)u.point(d,A);else{var j=[M=Math.max(Gn,Math.min(mn,M)),v=Math.max(Gn,Math.min(mn,v))],Z=[d=Math.max(Gn,Math.min(mn,d)),A=Math.max(Gn,Math.min(mn,A))];nr(j,Z,n,t,r,e)?(E||(u.lineStart(),u.point(j[0],j[1])),u.point(Z[0],Z[1]),D||u.lineEnd(),P=!1):D&&(u.lineStart(),u.point(d,A),P=!1)}M=d,v=A,E=D}return I}}var lt,at,Dn,On,gn={sphere:O,point:O,lineStart:er,lineEnd:O,polygonStart:O,polygonEnd:O};function er(){gn.point=ir,gn.lineEnd=rr}function rr(){gn.point=gn.lineEnd=O}function ir(n,t){n*=F,t*=F,at=n,Dn=R(t),On=N(t),gn.point=or}function or(n,t){n*=F,t*=F;var r=R(t),e=N(t),i=L(n-at),o=N(i),c=R(i),l=e*c,s=On*r-Dn*e*o,a=Dn*r+On*e*o;lt.add(on(H(l*l+s*s),a)),at=n,Dn=r,On=e}function ur(n){return lt=new B,rn(n,gn),+lt}var st=[null,null],fr={type:"LineString",coordinates:st};function ae(n,t){return st[0]=n,st[1]=t,ur(fr)}function jt(n,t,r){var e=en(n,t-$,r).concat(t);return function(i){return e.map(function(o){return[i,o]})}}function Bt(n,t,r){var e=en(n,t-$,r).concat(t);return function(i){return e.map(function(o){return[o,i]})}}function cr(){var n,t,r,e,i,o,c,l,s=10,a=s,u=90,f=360,h,g,p,w,m=2.5;function y(){return{type:"MultiLineString",coordinates:M()}}function M(){return en(Ln(e/u)*u,r,u).map(p).concat(en(Ln(l/f)*f,c,f).map(w)).concat(en(Ln(t/s)*s,n,s).filter(function(v){return L(v%u)>$}).map(h)).concat(en(Ln(o/a)*a,i,a).filter(function(v){return L(v%f)>$}).map(g))}return y.lines=function(){return M().map(function(v){return{type:"LineString",coordinates:v}})},y.outline=function(){return{type:"Polygon",coordinates:[p(e).concat(w(c).slice(1),p(r).reverse().slice(1),w(l).reverse().slice(1))]}},y.extent=function(v){return arguments.length?y.extentMajor(v).extentMinor(v):y.extentMinor()},y.extentMajor=function(v){return arguments.length?(e=+v[0][0],r=+v[1][0],l=+v[0][1],c=+v[1][1],e>r&&(v=e,e=r,r=v),l>c&&(v=l,l=c,c=v),y.precision(m)):[[e,l],[r,c]]},y.extentMinor=function(v){return arguments.length?(t=+v[0][0],n=+v[1][0],o=+v[0][1],i=+v[1][1],t>n&&(v=t,t=n,n=v),o>i&&(v=o,o=i,i=v),y.precision(m)):[[t,o],[n,i]]},y.step=function(v){return arguments.length?y.stepMajor(v).stepMinor(v):y.stepMinor()},y.stepMajor=function(v){return arguments.length?(u=+v[0],f=+v[1],y):[u,f]},y.stepMinor=function(v){return arguments.length?(s=+v[0],a=+v[1],y):[s,a]},y.precision=function(v){return arguments.length?(m=+v,h=jt(o,i,90),g=Bt(t,n,m),p=jt(l,c,90),w=Bt(e,r,m),y):m},y.extentMajor([[-180,-90+$],[180,90-$]]).extentMinor([[-180,-80-$],[180,80+$]])}function se(){return cr()()}var ht=n=>n,et=new B,gt=new B,he,ge,pt,dt,nn={point:O,lineStart:O,lineEnd:O,polygonStart:function(){nn.lineStart=lr,nn.lineEnd=sr},polygonEnd:function(){nn.lineStart=nn.lineEnd=nn.point=O,et.add(L(gt)),gt=new B},result:function(){var n=et/2;return et=new B,n}};function lr(){nn.point=ar}function ar(n,t){nn.point=pe,he=pt=n,ge=dt=t}function pe(n,t){gt.add(dt*n-pt*t),pt=n,dt=t}function sr(){pe(he,ge)}var pn=1/0,jn=pn,An=-pn,Bn=An,Zn={point:hr,lineStart:O,lineEnd:O,polygonStart:O,polygonEnd:O,result:function(){var n=[[pn,jn],[An,Bn]];return An=Bn=-(jn=pn=1/0),n}};function hr(n,t){n<pn&&(pn=n),n>An&&(An=n),t<jn&&(jn=t),t>Bn&&(Bn=t)}var vt=0,mt=0,yn=0,Un=0,Vn=0,sn=0,yt=0,wt=0,wn=0,de,ve,J,K,U={point:un,lineStart:Zt,lineEnd:Ut,polygonStart:function(){U.lineStart=dr,U.lineEnd=vr},polygonEnd:function(){U.point=un,U.lineStart=Zt,U.lineEnd=Ut},result:function(){var n=wn?[yt/wn,wt/wn]:sn?[Un/sn,Vn/sn]:yn?[vt/yn,mt/yn]:[NaN,NaN];return vt=mt=yn=Un=Vn=sn=yt=wt=wn=0,n}};function un(n,t){vt+=n,mt+=t,++yn}function Zt(){U.point=gr}function gr(n,t){U.point=pr,un(J=n,K=t)}function pr(n,t){var r=n-J,e=t-K,i=H(r*r+e*e);Un+=i*(J+n)/2,Vn+=i*(K+t)/2,sn+=i,un(J=n,K=t)}function Ut(){U.point=un}function dr(){U.point=mr}function vr(){me(de,ve)}function mr(n,t){U.point=me,un(de=J=n,ve=K=t)}function me(n,t){var r=n-J,e=t-K,i=H(r*r+e*e);Un+=i*(J+n)/2,Vn+=i*(K+t)/2,sn+=i,i=K*n-J*t,yt+=i*(J+n),wt+=i*(K+t),wn+=i*3,un(J=n,K=t)}function ye(n){this._context=n}ye.prototype={_radius:4.5,pointRadius:function(n){return this._radius=n,this},polygonStart:function(){this._line=0},polygonEnd:function(){this._line=NaN},lineStart:function(){this._point=0},lineEnd:function(){this._line===0&&this._context.closePath(),this._point=NaN},point:function(n,t){switch(this._point){case 0:{this._context.moveTo(n,t),this._point=1;break}case 1:{this._context.lineTo(n,t);break}default:{this._context.moveTo(n+this._radius,t),this._context.arc(n,t,this._radius,0,V);break}}},result:O};var Et=new B,rt,we,Ee,En,Mn,$n={point:O,lineStart:function(){$n.point=yr},lineEnd:function(){rt&&Me(we,Ee),$n.point=O},polygonStart:function(){rt=!0},polygonEnd:function(){rt=null},result:function(){var n=+Et;return Et=new B,n}};function yr(n,t){$n.point=Me,we=En=n,Ee=Mn=t}function Me(n,t){En-=n,Mn-=t,Et.add(H(En*En+Mn*Mn)),En=n,Mn=t}var Vt,Wn,Wt,Ht,Hn=class{constructor(t){this._append=t==null?Se:wr(t),this._radius=4.5,this._=""}pointRadius(t){return this._radius=+t,this}polygonStart(){this._line=0}polygonEnd(){this._line=NaN}lineStart(){this._point=0}lineEnd(){this._line===0&&(this._+="Z"),this._point=NaN}point(t,r){switch(this._point){case 0:{this._append`M${t},${r}`,this._point=1;break}case 1:{this._append`L${t},${r}`;break}default:{if(this._append`M${t},${r}`,this._radius!==Wt||this._append!==Wn){let e=this._radius,i=this._;this._="",this._append`m0,${e}a${e},${e} 0 1,1 0,${-2*e}a${e},${e} 0 1,1 0,${2*e}z`,Wt=e,Wn=this._append,Ht=this._,this._=i}this._+=Ht;break}}}result(){let t=this._;return this._="",t.length?t:null}};function Se(n){let t=1;this._+=n[0];for(let r=n.length;t<r;++t)this._+=arguments[t]+n[t]}function wr(n){let t=Math.floor(n);if(!(t>=0))throw new RangeError(`invalid digits: ${n}`);if(t>15)return Se;if(t!==Vt){let r=10**t;Vt=t,Wn=function(i){let o=1;this._+=i[0];for(let c=i.length;o<c;++o)this._+=Math.round(arguments[o]*r)/r+i[o]}}return Wn}function xe(n,t){let r=3,e=4.5,i,o;function c(l){return l&&(typeof e=="function"&&o.pointRadius(+e.apply(this,arguments)),rn(l,i(o))),o.result()}return c.area=function(l){return rn(l,i(nn)),nn.result()},c.measure=function(l){return rn(l,i($n)),$n.result()},c.bounds=function(l){return rn(l,i(Zn)),Zn.result()},c.centroid=function(l){return rn(l,i(U)),U.result()},c.projection=function(l){return arguments.length?(i=l==null?(n=null,ht):(n=l).stream,c):n},c.context=function(l){return arguments.length?(o=l==null?(t=null,new Hn(r)):new ye(t=l),typeof e!="function"&&o.pointRadius(e),c):t},c.pointRadius=function(l){return arguments.length?(e=typeof l=="function"?l:(o.pointRadius(+l),+l),c):e},c.digits=function(l){if(!arguments.length)return r;if(l==null)r=null;else{let s=Math.floor(l);if(!(s>=0))throw new RangeError(`invalid digits: ${l}`);r=s}return t===null&&(o=new Hn(r)),c},c.projection(n).digits(r).context(t)}function St(n){return function(t){var r=new Mt;for(var e in n)r[e]=n[e];return r.stream=t,r}}function Mt(){}Mt.prototype={constructor:Mt,point:function(n,t){this.stream.point(n,t)},sphere:function(){this.stream.sphere()},lineStart:function(){this.stream.lineStart()},lineEnd:function(){this.stream.lineEnd()},polygonStart:function(){this.stream.polygonStart()},polygonEnd:function(){this.stream.polygonEnd()}};function xt(n,t,r){var e=n.clipExtent&&n.clipExtent();return n.scale(150).translate([0,0]),e!=null&&n.clipExtent(null),rn(r,n.stream(Zn)),t(Zn.result()),e!=null&&n.clipExtent(e),n}function Pe(n,t,r){return xt(n,function(e){var i=t[1][0]-t[0][0],o=t[1][1]-t[0][1],c=Math.min(i/(e[1][0]-e[0][0]),o/(e[1][1]-e[0][1])),l=+t[0][0]+(i-c*(e[1][0]+e[0][0]))/2,s=+t[0][1]+(o-c*(e[1][1]+e[0][1]))/2;n.scale(150*c).translate([l,s])},r)}function Er(n,t,r){return Pe(n,[[0,0],t],r)}function Mr(n,t,r){return xt(n,function(e){var i=+t,o=i/(e[1][0]-e[0][0]),c=(i-o*(e[1][0]+e[0][0]))/2,l=-o*e[0][1];n.scale(150*o).translate([c,l])},r)}function Sr(n,t,r){return xt(n,function(e){var i=+t,o=i/(e[1][1]-e[0][1]),c=-o*e[0][0],l=(i-o*(e[1][1]+e[0][1]))/2;n.scale(150*o).translate([c,l])},r)}var Jt=16,xr=N(30*F);function Kt(n,t){return+t?Rr(n,t):Pr(n)}function Pr(n){return St({point:function(t,r){t=n(t,r),this.stream.point(t[0],t[1])}})}function Rr(n,t){function r(e,i,o,c,l,s,a,u,f,h,g,p,w,m){var y=a-e,M=u-i,v=y*y+M*M;if(v>4*t&&w--){var E=c+h,x=l+g,P=s+p,I=H(E*E+x*x+P*P),z=Q(P/=I),C=L(L(P)-1)<$||L(o-f)<$?(o+f)/2:on(x,E),T=n(C,z),S=T[0],Y=T[1],G=S-e,k=Y-i,d=M*G-y*k;(d*d/v>t||L((y*G+M*k)/v-.5)>.3||c*h+l*g+s*p<xr)&&(r(e,i,o,c,l,s,S,Y,C,E/=I,x/=I,P,w,m),m.point(S,Y),r(S,Y,C,E,x,P,a,u,f,h,g,p,w,m))}}return function(e){var i,o,c,l,s,a,u,f,h,g,p,w,m={point:y,lineStart:M,lineEnd:E,polygonStart:function(){e.polygonStart(),m.lineStart=x},polygonEnd:function(){e.polygonEnd(),m.lineStart=M}};function y(z,C){z=n(z,C),e.point(z[0],z[1])}function M(){f=NaN,m.point=v,e.lineStart()}function v(z,C){var T=hn([z,C]),S=n(z,C);r(f,h,u,g,p,w,f=S[0],h=S[1],u=z,g=T[0],p=T[1],w=T[2],Jt,e),e.point(f,h)}function E(){m.point=y,e.lineEnd()}function x(){M(),m.point=P,m.lineEnd=I}function P(z,C){v(i=z,C),o=f,c=h,l=g,s=p,a=w,m.point=v}function I(){r(f,h,u,g,p,w,o,c,i,l,s,a,Jt,e),m.lineEnd=E,E()}return m}}var Ar=St({point:function(n,t){this.stream.point(n*F,t*F)}});function $r(n){return St({point:function(t,r){var e=n(t,r);return this.stream.point(e[0],e[1])}})}function Nr(n,t,r,e,i){function o(c,l){return c*=e,l*=i,[t+n*c,r-n*l]}return o.invert=function(c,l){return[(c-t)/n*e,(r-l)/n*i]},o}function Qt(n,t,r,e,i,o){if(!o)return Nr(n,t,r,e,i);var c=N(o),l=R(o),s=c*n,a=l*n,u=c/n,f=l/n,h=(l*r-c*t)/n,g=(l*t+c*r)/n;function p(w,m){return w*=e,m*=i,[s*w-a*m+t,r-a*w-s*m]}return p.invert=function(w,m){return[e*(u*w-f*m+h),i*(g-f*w-u*m)]},p}function qr(n){return zr(function(){return n})()}function zr(n){var t,r=150,e=480,i=250,o=0,c=0,l=0,s=0,a=0,u,f=0,h=1,g=1,p=null,w=Yt,m=null,y,M,v,E=ht,x=.5,P,I,z,C,T;function S(d){return z(d[0]*F,d[1]*F)}function Y(d){return d=z.invert(d[0],d[1]),d&&[d[0]*W,d[1]*W]}S.stream=function(d){return C&&T===d?C:C=Ar($r(u)(w(P(E(T=d)))))},S.preclip=function(d){return arguments.length?(w=d,p=void 0,k()):w},S.postclip=function(d){return arguments.length?(E=d,m=y=M=v=null,k()):E},S.clipAngle=function(d){return arguments.length?(w=+d?_e(p=d*F):(p=null,Yt),k()):p*W},S.clipExtent=function(d){return arguments.length?(E=d==null?(m=y=M=v=null,ht):tr(m=+d[0][0],y=+d[0][1],M=+d[1][0],v=+d[1][1]),k()):m==null?null:[[m,y],[M,v]]},S.scale=function(d){return arguments.length?(r=+d,G()):r},S.translate=function(d){return arguments.length?(e=+d[0],i=+d[1],G()):[e,i]},S.center=function(d){return arguments.length?(o=d[0]%360*F,c=d[1]%360*F,G()):[o*W,c*W]},S.rotate=function(d){return arguments.length?(l=d[0]%360*F,s=d[1]%360*F,a=d.length>2?d[2]%360*F:0,G()):[l*W,s*W,a*W]},S.angle=function(d){return arguments.length?(f=d%360*F,G()):f*W},S.reflectX=function(d){return arguments.length?(h=d?-1:1,G()):h<0},S.reflectY=function(d){return arguments.length?(g=d?-1:1,G()):g<0},S.precision=function(d){return arguments.length?(P=Kt(I,x=d*d),k()):H(x)},S.fitExtent=function(d,A){return Pe(S,d,A)},S.fitSize=function(d,A){return Er(S,d,A)},S.fitWidth=function(d,A){return Mr(S,d,A)},S.fitHeight=function(d,A){return Sr(S,d,A)};function G(){var d=Qt(r,0,0,h,g,f).apply(null,t(o,c)),A=Qt(r,e-d[0],i-d[1],h,g,f);return u=ie(l,s,a),I=ft(t,A),z=ft(u,I),P=Kt(I,x),k()}function k(){return C=T=null,S}return function(){return t=n.apply(this,arguments),S.invert=t.invert&&Y,G()}}function Re(n){return function(t,r){var e=N(t),i=N(r),o=n(e*i);return o===1/0?[2,0]:[o*i*R(t),o*R(r)]}}function qn(n){return function(t,r){var e=H(t*t+r*r),i=n(e),o=R(i),c=N(i);return[on(t*o,e*c),Q(e&&r*o/e)]}}var Cr=Re(function(n){return H(2/(1+n))});Cr.invert=qn(function(n){return 2*Q(n/2)});var Ae=Re(function(n){return(n=re(n))&&n/R(n)});Ae.invert=qn(function(n){return n});function $e(){return qr(Ae).scale(79.4188).clipAngle(180-.001)}function Lr(n,t){return[n,te(ee((X+t)/2))]}Lr.invert=function(n,t){return[n,2*Nn(ne(t))-X]};function bt(n,t){return[n,t]}bt.invert=bt;var Sn=1.340264,xn=-.081106,Pn=893e-6,Rn=.003796,Jn=H(3)/2,Ir=12;function kr(n,t){var r=Q(Jn*R(t)),e=r*r,i=e*e*e;return[n*N(r)/(Jn*(Sn+3*xn*e+i*(7*Pn+9*Rn*e))),r*(Sn+xn*e+i*(Pn+Rn*e))]}kr.invert=function(n,t){for(var r=t,e=r*r,i=e*e*e,o=0,c,l,s;o<Ir&&(l=r*(Sn+xn*e+i*(Pn+Rn*e))-t,s=Sn+3*xn*e+i*(7*Pn+9*Rn*e),r-=c=l/s,e=r*r,i=e*e*e,!(L(c)<_t));++o);return[Jn*n*(Sn+3*xn*e+i*(7*Pn+9*Rn*e))/N(r),Q(R(r)/Jn)]};function Tr(n,t){var r=N(t),e=N(n)*r;return[r*R(n)/e,R(t)/e]}Tr.invert=qn(Nn);function Gr(n,t){var r=t*t,e=r*r;return[n*(.8707-.131979*r+e*(-.013791+e*(.003971*r-.001529*e))),t*(1.007226+r*(.015085+e*(-.044475+.028874*r-.005916*e)))]}Gr.invert=function(n,t){var r=t,e=25,i;do{var o=r*r,c=o*o;r-=i=(r*(1.007226+o*(.015085+c*(-.044475+.028874*o-.005916*c)))-t)/(1.007226+o*(.015085*3+c*(-.044475*7+.028874*9*o-.005916*11*c)))}while(L(i)>$&&--e>0);return[n/(.8707+(o=r*r)*(-.131979+o*(-.013791+o*o*o*(.003971-.001529*o)))),r]};function Fr(n,t){return[N(t)*R(n),R(t)]}Fr.invert=qn(Q);function Dr(n,t){var r=N(t),e=1+N(n)*r;return[r*R(n)/e,R(t)/e]}Dr.invert=qn(function(n){return 2*Nn(n)});function Or(n,t){return[te(ee((X+t)/2)),-n]}Or.invert=function(n,t){return[-t,2*Nn(ne(n))-X]};function Pt(n){return n}function Kn(n){if(n==null)return Pt;var t,r,e=n.scale[0],i=n.scale[1],o=n.translate[0],c=n.translate[1];return function(l,s){s||(t=r=0);var a=2,u=l.length,f=new Array(u);for(f[0]=(t+=l[0])*e+o,f[1]=(r+=l[1])*i+c;a<u;)f[a]=l[a],++a;return f}}function Ne(n,t){for(var r,e=n.length,i=e-t;i<--e;)r=n[i],n[i++]=n[e],n[e]=r}function Rt(n,t){return typeof t=="string"&&(t=n.objects[t]),t.type==="GeometryCollection"?{type:"FeatureCollection",features:t.geometries.map(function(r){return qe(n,r)})}:qe(n,t)}function qe(n,t){var r=t.id,e=t.bbox,i=t.properties==null?{}:t.properties,o=dn(n,t);return r==null&&e==null?{type:"Feature",properties:i,geometry:o}:e==null?{type:"Feature",id:r,properties:i,geometry:o}:{type:"Feature",id:r,bbox:e,properties:i,geometry:o}}function dn(n,t){var r=Kn(n.transform),e=n.arcs;function i(u,f){f.length&&f.pop();for(var h=e[u<0?~u:u],g=0,p=h.length;g<p;++g)f.push(r(h[g],g));u<0&&Ne(f,p)}function o(u){return r(u)}function c(u){for(var f=[],h=0,g=u.length;h<g;++h)i(u[h],f);return f.length<2&&f.push(f[0]),f}function l(u){for(var f=c(u);f.length<4;)f.push(f[0]);return f}function s(u){return u.map(l)}function a(u){var f=u.type,h;switch(f){case"GeometryCollection":return{type:f,geometries:u.geometries.map(a)};case"Point":h=o(u.coordinates);break;case"MultiPoint":h=u.coordinates.map(o);break;case"LineString":h=c(u.arcs);break;case"MultiLineString":h=u.arcs.map(c);break;case"Polygon":h=s(u.arcs);break;case"MultiPolygon":h=u.arcs.map(s);break;default:return null}return{type:f,coordinates:h}}return a(t)}function Qn(n,t){var r={},e={},i={},o=[],c=-1;t.forEach(function(a,u){var f=n.arcs[a<0?~a:a],h;f.length<3&&!f[1][0]&&!f[1][1]&&(h=t[++c],t[c]=a,t[u]=h)}),t.forEach(function(a){var u=l(a),f=u[0],h=u[1],g,p;if(g=i[f])if(delete i[g.end],g.push(a),g.end=h,p=e[h]){delete e[p.start];var w=p===g?g:g.concat(p);e[w.start=g.start]=i[w.end=p.end]=w}else e[g.start]=i[g.end]=g;else if(g=e[h])if(delete e[g.start],g.unshift(a),g.start=f,p=i[f]){delete i[p.end];var m=p===g?g:p.concat(g);e[m.start=p.start]=i[m.end=g.end]=m}else e[g.start]=i[g.end]=g;else g=[a],e[g.start=f]=i[g.end=h]=g});function l(a){var u=n.arcs[a<0?~a:a],f=u[0],h;return n.transform?(h=[0,0],u.forEach(function(g){h[0]+=g[0],h[1]+=g[1]})):h=u[u.length-1],a<0?[h,f]:[f,h]}function s(a,u){for(var f in a){var h=a[f];delete u[h.start],delete h.start,delete h.end,h.forEach(function(g){r[g<0?~g:g]=1}),o.push(h)}}return s(i,e),s(e,i),t.forEach(function(a){r[a<0?~a:a]||o.push([a])}),o}function At(n){return dn(n,ze.apply(this,arguments))}function ze(n,t,r){var e,i,o;if(arguments.length>1)e=Xr(n,t,r);else for(i=0,e=new Array(o=n.arcs.length);i<o;++i)e[i]=i;return{type:"MultiLineString",arcs:Qn(n,e)}}function Xr(n,t,r){var e=[],i=[],o;function c(f){var h=f<0?~f:f;(i[h]||(i[h]=[])).push({i:f,g:o})}function l(f){f.forEach(c)}function s(f){f.forEach(l)}function a(f){f.forEach(s)}function u(f){switch(o=f,f.type){case"GeometryCollection":f.geometries.forEach(u);break;case"LineString":l(f.arcs);break;case"MultiLineString":case"Polygon":s(f.arcs);break;case"MultiPolygon":a(f.arcs);break}}return u(t),i.forEach(r==null?function(f){e.push(f[0].i)}:function(f){r(f[0].g,f[f.length-1].g)&&e.push(f[0].i)}),e}function Yr(n){for(var t=-1,r=n.length,e,i=n[r-1],o=0;++t<r;)e=i,i=n[t],o+=e[0]*i[1]-e[1]*i[0];return Math.abs(o)}function $t(n){return dn(n,Ce.apply(this,arguments))}function Ce(n,t){var r={},e=[],i=[];t.forEach(o);function o(s){switch(s.type){case"GeometryCollection":s.geometries.forEach(o);break;case"Polygon":c(s.arcs);break;case"MultiPolygon":s.arcs.forEach(c);break}}function c(s){s.forEach(function(a){a.forEach(function(u){(r[u=u<0?~u:u]||(r[u]=[])).push(s)})}),e.push(s)}function l(s){return Yr(dn(n,{type:"Polygon",arcs:[s]}).coordinates[0])}return e.forEach(function(s){if(!s._){var a=[],u=[s];for(s._=1,i.push(a);s=u.pop();)a.push(s),s.forEach(function(f){f.forEach(function(h){r[h<0?~h:h].forEach(function(g){g._||(g._=1,u.push(g))})})})}}),e.forEach(function(s){delete s._}),{type:"MultiPolygon",arcs:i.map(function(s){var a=[],u;if(s.forEach(function(w){w.forEach(function(m){m.forEach(function(y){r[y<0?~y:y].length<2&&a.push(y)})})}),a=Qn(n,a),(u=a.length)>1)for(var f=1,h=l(a[0]),g,p;f<u;++f)(g=l(a[f]))>h&&(p=a[0],a[0]=a[f],a[f]=p,h=g);return a}).filter(function(s){return s.length>0})}}return Fe(Zr);})();
+<script>var G=(()=>{var bn=Object.defineProperty;var Oe=Object.getOwnPropertyDescriptor;var De=Object.getOwnPropertyNames;var Xe=Object.prototype.hasOwnProperty;var Ye=(n,t)=>{for(var r in t)bn(n,r,{get:t[r],enumerable:!0})},je=(n,t,r,e)=>{if(t&&typeof t=="object"||typeof t=="function")for(let i of De(t))!Xe.call(n,i)&&i!==r&&bn(n,i,{get:()=>t[i],enumerable:!(e=Oe(t,i))||e.enumerable});return n};var Be=n=>je(bn({},"__esModule",{value:!0}),n);var Hr={};Ye(Hr,{feature:()=>At,geoAzimuthalEquidistant:()=>Ce,geoCircle:()=>ce,geoDistance:()=>he,geoGraticule10:()=>ge,geoInterpolate:()=>pe,geoOrthographic:()=>Ie,geoPath:()=>Ae,geoRotation:()=>ue,merge:()=>Nt,mesh:()=>$t});function Cn(n,t){return n==null||t==null?NaN:n<t?-1:n>t?1:n>=t?0:NaN}function Ze(n,t){return n==null||t==null?NaN:t<n?-1:t>n?1:t>=n?0:NaN}function qt(n){let t,r,e;n.length!==2?(t=Cn,r=(l,s)=>Cn(n(l),s),e=(l,s)=>n(l)-s):(t=n===Cn||n===Ze?n:Ue,r=n,e=n);function i(l,s,a=0,u=l.length){if(a<u){if(t(s,s)!==0)return u;do{let f=a+u>>>1;r(l[f],s)<0?a=f+1:u=f}while(a<u)}return a}function o(l,s,a=0,u=l.length){if(a<u){if(t(s,s)!==0)return u;do{let f=a+u>>>1;r(l[f],s)<=0?a=f+1:u=f}while(a<u)}return a}function c(l,s,a=0,u=l.length){let f=i(l,s,a,u-1);return f>a&&e(l[f-1],s)>-e(l[f],s)?f-1:f}return{left:i,center:c,right:o}}function Ue(){return 0}function Ve(n){return n===null?NaN:+n}var zt=qt(Cn),Kr=zt.right,Qr=zt.left,br=qt(Ve).center;var _r=Ct(Lt),ni=Ct(We);function Ct(n){return function(t,r,e=r){if(!((r=+r)>=0))throw new RangeError("invalid rx");if(!((e=+e)>=0))throw new RangeError("invalid ry");let{data:i,width:o,height:c}=t;if(!((o=Math.floor(o))>=0))throw new RangeError("invalid width");if(!((c=Math.floor(c!==void 0?c:i.length/o))>=0))throw new RangeError("invalid height");if(!o||!c||!r&&!e)return t;let l=r&&n(r),s=e&&n(e),a=i.slice();return l&&s?(cn(l,a,i,o,c),cn(l,i,a,o,c),cn(l,a,i,o,c),ln(s,i,a,o,c),ln(s,a,i,o,c),ln(s,i,a,o,c)):l?(cn(l,i,a,o,c),cn(l,a,i,o,c),cn(l,i,a,o,c)):s&&(ln(s,i,a,o,c),ln(s,a,i,o,c),ln(s,i,a,o,c)),t}}function cn(n,t,r,e,i){for(let o=0,c=e*i;o<c;)n(t,r,o,o+=e,1)}function ln(n,t,r,e,i){for(let o=0,c=e*i;o<e;++o)n(t,r,o,o+c,e)}function We(n){let t=Lt(n);return(r,e,i,o,c)=>{i<<=2,o<<=2,c<<=2,t(r,e,i+0,o+0,c),t(r,e,i+1,o+1,c),t(r,e,i+2,o+2,c),t(r,e,i+3,o+3,c)}}function Lt(n){let t=Math.floor(n);if(t===n)return He(n);let r=n-t,e=2*n+1;return(i,o,c,l,s)=>{if(!((l-=s)>=c))return;let a=t*o[c],u=s*t,f=u+s;for(let h=c,g=c+u;h<g;h+=s)a+=o[Math.min(l,h)];for(let h=c,g=l;h<=g;h+=s)a+=o[Math.min(l,h+u)],i[h]=(a+r*(o[Math.max(c,h-f)]+o[Math.min(l,h+f)]))/e,a-=o[Math.max(c,h-u)]}}function He(n){let t=2*n+1;return(r,e,i,o,c)=>{if(!((o-=c)>=i))return;let l=n*e[i],s=c*n;for(let a=i,u=i+s;a<u;a+=c)l+=e[Math.min(o,a)];for(let a=i,u=o;a<=u;a+=c)l+=e[Math.min(o,a+s)],r[a]=l/t,l-=e[Math.max(i,a-s)]}}var Z=class{constructor(){this._partials=new Float64Array(32),this._n=0}add(t){let r=this._partials,e=0;for(let i=0;i<this._n&&i<32;i++){let o=r[i],c=t+o,l=Math.abs(t)<Math.abs(o)?t-(c-o):o-(c-t);l&&(r[e++]=l),t=c}return r[e]=t,this._n=e+1,this}valueOf(){let t=this._partials,r=this._n,e,i,o,c=0;if(r>0){for(c=t[--r];r>0&&(e=c,i=t[--r],c=e+i,o=i-(c-e),!o););r>0&&(o<0&&t[r-1]<0||o>0&&t[r-1]>0)&&(i=o*2,e=c+i,i==e-c&&(c=e))}return c}};var Je=Array.prototype,ti=Je.slice;var ei=Math.sqrt(50),ri=Math.sqrt(10),ii=Math.sqrt(2);function*Ke(n){for(let t of n)yield*t}function _n(n){return Array.from(Ke(n))}function rn(n,t,r){n=+n,t=+t,r=(i=arguments.length)<2?(t=n,n=0,1):i<3?1:+r;for(var e=-1,i=Math.max(0,Math.ceil((t-n)/r))|0,o=new Array(i);++e<i;)o[e]=n+e*r;return o}var oi=Qe(Math.random);function Qe(n){return function(r,e=0,i=r.length){let o=i-(e=+e);for(;o;){let c=n()*o--|0,l=r[o+e];r[o+e]=r[c+e],r[c+e]=l}return r}}var $=1e-6,te=1e-12,q=Math.PI,Y=q/2,It=q/4,H=q*2,O=180/q,z=q/180,I=Math.abs,Nn=Math.atan,tn=Math.atan2,A=Math.cos,Ln=Math.ceil,ee=Math.exp;var re=Math.log;var S=Math.sin,be=Math.sign||function(n){return n>0?1:n<0?-1:0},U=Math.sqrt,ie=Math.tan;function oe(n){return n>1?0:n<-1?q:Math.acos(n)}function J(n){return n>1?Y:n<-1?-Y:Math.asin(n)}function kt(n){return(n=S(n/2))*n}function X(){}function Xn(n,t){n&&Gt.hasOwnProperty(n.type)&&Gt[n.type](n,t)}var Tt={Feature:function(n,t){Xn(n.geometry,t)},FeatureCollection:function(n,t){for(var r=n.features,e=-1,i=r.length;++e<i;)Xn(r[e].geometry,t)}},Gt={Sphere:function(n,t){t.sphere()},Point:function(n,t){n=n.coordinates,t.point(n[0],n[1],n[2])},MultiPoint:function(n,t){for(var r=n.coordinates,e=-1,i=r.length;++e<i;)n=r[e],t.point(n[0],n[1],n[2])},LineString:function(n,t){it(n.coordinates,t,0)},MultiLineString:function(n,t){for(var r=n.coordinates,e=-1,i=r.length;++e<i;)it(r[e],t,0)},Polygon:function(n,t){Ft(n.coordinates,t)},MultiPolygon:function(n,t){for(var r=n.coordinates,e=-1,i=r.length;++e<i;)Ft(r[e],t)},GeometryCollection:function(n,t){for(var r=n.geometries,e=-1,i=r.length;++e<i;)Xn(r[e],t)}};function it(n,t,r){var e=-1,i=n.length-r,o;for(t.lineStart();++e<i;)o=n[e],t.point(o[0],o[1],o[2]);t.lineEnd()}function Ft(n,t){var r=-1,e=n.length;for(t.polygonStart();++r<e;)it(n[r],t,1);t.polygonEnd()}function on(n,t){n&&Tt.hasOwnProperty(n.type)?Tt[n.type](n,t):Xn(n,t)}var ci=new Z,li=new Z;function ot(n){return[tn(n[1],n[0]),J(n[2])]}function hn(n){var t=n[0],r=n[1],e=A(r);return[e*A(t),e*S(t),S(r)]}function In(n,t){return n[0]*t[0]+n[1]*t[1]+n[2]*t[2]}function Yn(n,t){return[n[1]*t[2]-n[2]*t[1],n[2]*t[0]-n[0]*t[2],n[0]*t[1]-n[1]*t[0]]}function nt(n,t){n[0]+=t[0],n[1]+=t[1],n[2]+=t[2]}function kn(n,t){return[n[0]*t,n[1]*t,n[2]*t]}function ut(n){var t=U(n[0]*n[0]+n[1]*n[1]+n[2]*n[2]);n[0]/=t,n[1]/=t,n[2]/=t}function an(n){return function(){return n}}function ft(n,t){function r(e,i){return e=n(e,i),t(e[0],e[1])}return n.invert&&t.invert&&(r.invert=function(e,i){return e=t.invert(e,i),e&&n.invert(e[0],e[1])}),r}function ct(n,t){return I(n)>q&&(n-=Math.round(n/H)*H),[n,t]}ct.invert=ct;function St(n,t,r){return(n%=H)?t||r?ft(Dt(n),Xt(t,r)):Dt(n):t||r?Xt(t,r):ct}function Ot(n){return function(t,r){return t+=n,I(t)>q&&(t-=Math.round(t/H)*H),[t,r]}}function Dt(n){var t=Ot(n);return t.invert=Ot(-n),t}function Xt(n,t){var r=A(n),e=S(n),i=A(t),o=S(t);function c(l,s){var a=A(s),u=A(l)*a,f=S(l)*a,h=S(s),g=h*r+u*e;return[tn(f*i-g*o,u*r-h*e),J(g*i+f*o)]}return c.invert=function(l,s){var a=A(s),u=A(l)*a,f=S(l)*a,h=S(s),g=h*i-f*o;return[tn(f*i+h*o,u*r+g*e),J(g*r-u*e)]},c}function ue(n){n=St(n[0]*z,n[1]*z,n.length>2?n[2]*z:0);function t(r){return r=n(r[0]*z,r[1]*z),r[0]*=O,r[1]*=O,r}return t.invert=function(r){return r=n.invert(r[0]*z,r[1]*z),r[0]*=O,r[1]*=O,r},t}function fe(n,t,r,e,i,o){if(r){var c=A(t),l=S(t),s=e*r;i==null?(i=t+e*H,o=t-s/2):(i=Yt(c,i),o=Yt(c,o),(e>0?i<o:i>o)&&(i+=e*H));for(var a,u=i;e>0?u>o:u<o;u-=s)a=ot([c,-l*A(u),-l*S(u)]),n.point(a[0],a[1])}}function Yt(n,t){t=hn(t),t[0]-=n,ut(t);var r=oe(-t[1]);return((-t[2]<0?-r:r)+H-$)%H}function ce(){var n=an([0,0]),t=an(90),r=an(2),e,i,o={point:c};function c(s,a){e.push(s=i(s,a)),s[0]*=O,s[1]*=O}function l(){var s=n.apply(this,arguments),a=t.apply(this,arguments)*z,u=r.apply(this,arguments)*z;return e=[],i=St(-s[0]*z,-s[1]*z,0).invert,fe(o,a,u,1),s={type:"Polygon",coordinates:[e]},e=i=null,s}return l.center=function(s){return arguments.length?(n=typeof s=="function"?s:an([+s[0],+s[1]]),l):n},l.radius=function(s){return arguments.length?(t=typeof s=="function"?s:an(+s),l):t},l.precision=function(s){return arguments.length?(r=typeof s=="function"?s:an(+s),l):r},l}function le(){var n=[],t;return{point:function(r,e,i){t.push([r,e,i])},lineStart:function(){n.push(t=[])},lineEnd:X,rejoin:function(){n.length>1&&n.push(n.pop().concat(n.shift()))},result:function(){var r=n;return n=[],t=null,r}}}function Fn(n,t){return I(n[0]-t[0])<$&&I(n[1]-t[1])<$}function Tn(n,t,r,e){this.x=n,this.z=t,this.o=r,this.e=e,this.v=!1,this.n=this.p=null}function ae(n,t,r,e,i){var o=[],c=[],l,s;if(n.forEach(function(p){if(!((w=p.length-1)<=0)){var w,m=p[0],y=p[w],M;if(Fn(m,y)){if(!m[2]&&!y[2]){for(i.lineStart(),l=0;l<w;++l)i.point((m=p[l])[0],m[1]);i.lineEnd();return}y[0]+=2*$}o.push(M=new Tn(m,p,null,!0)),c.push(M.o=new Tn(m,null,M,!1)),o.push(M=new Tn(y,p,null,!1)),c.push(M.o=new Tn(y,null,M,!0))}}),!!o.length){for(c.sort(t),jt(o),jt(c),l=0,s=c.length;l<s;++l)c[l].e=r=!r;for(var a=o[0],u,f;;){for(var h=a,g=!0;h.v;)if((h=h.n)===a)return;u=h.z,i.lineStart();do{if(h.v=h.o.v=!0,h.e){if(g)for(l=0,s=u.length;l<s;++l)i.point((f=u[l])[0],f[1]);else e(h.x,h.n.x,1,i);h=h.n}else{if(g)for(u=h.p.z,l=u.length-1;l>=0;--l)i.point((f=u[l])[0],f[1]);else e(h.x,h.p.x,-1,i);h=h.p}h=h.o,u=h.z,g=!g}while(!h.v);i.lineEnd()}}}function jt(n){if(t=n.length){for(var t,r=0,e=n[0],i;++r<t;)e.n=i=n[r],i.p=e,e=i;e.n=i=n[0],i.p=e}}function tt(n){return I(n[0])<=q?n[0]:be(n[0])*((I(n[0])+q)%H-q)}function _e(n,t){var r=tt(t),e=t[1],i=S(e),o=[S(r),-A(r),0],c=0,l=0,s=new Z;i===1?e=Y+$:i===-1&&(e=-Y-$);for(var a=0,u=n.length;a<u;++a)if(h=(f=n[a]).length)for(var f,h,g=f[h-1],p=tt(g),w=g[1]/2+It,m=S(w),y=A(w),M=0;M<h;++M,p=E,m=R,y=k,g=v){var v=f[M],E=tt(v),x=v[1]/2+It,R=S(x),k=A(x),C=E-p,L=C>=0?1:-1,G=L*C,P=G>q,j=m*R;if(s.add(tn(j*L*S(G),y*k+j*A(G))),c+=P?C+L*H:C,P^p>=r^E>=r){var F=Yn(hn(g),hn(v));ut(F);var T=Yn(o,F);ut(T);var d=(P^C>=0?-1:1)*J(T[2]);(e>d||e===d&&(F[0]||F[1]))&&(l+=P^C>=0?1:-1)}}return(c<-$||c<$&&s<-te)^l&1}function se(n,t,r,e){return function(i){var o=t(i),c=le(),l=t(c),s=!1,a,u,f,h={point:g,lineStart:w,lineEnd:m,polygonStart:function(){h.point=y,h.lineStart=M,h.lineEnd=v,u=[],a=[]},polygonEnd:function(){h.point=g,h.lineStart=w,h.lineEnd=m,u=_n(u);var E=_e(a,e);u.length?(s||(i.polygonStart(),s=!0),ae(u,tr,E,r,i)):E&&(s||(i.polygonStart(),s=!0),i.lineStart(),r(null,null,1,i),i.lineEnd()),s&&(i.polygonEnd(),s=!1),u=a=null},sphere:function(){i.polygonStart(),i.lineStart(),r(null,null,1,i),i.lineEnd(),i.polygonEnd()}};function g(E,x){n(E,x)&&i.point(E,x)}function p(E,x){o.point(E,x)}function w(){h.point=p,o.lineStart()}function m(){h.point=g,o.lineEnd()}function y(E,x){f.push([E,x]),l.point(E,x)}function M(){l.lineStart(),f=[]}function v(){y(f[0][0],f[0][1]),l.lineEnd();var E=l.clean(),x=c.result(),R,k=x.length,C,L,G;if(f.pop(),a.push(f),f=null,!!k){if(E&1){if(L=x[0],(C=L.length-1)>0){for(s||(i.polygonStart(),s=!0),i.lineStart(),R=0;R<C;++R)i.point((G=L[R])[0],G[1]);i.lineEnd()}return}k>1&&E&2&&x.push(x.pop().concat(x.shift())),u.push(x.filter(nr))}}return h}}function nr(n){return n.length>1}function tr(n,t){return((n=n.x)[0]<0?n[1]-Y-$:Y-n[1])-((t=t.x)[0]<0?t[1]-Y-$:Y-t[1])}var Bt=se(function(){return!0},er,ir,[-q,-Y]);function er(n){var t=NaN,r=NaN,e=NaN,i;return{lineStart:function(){n.lineStart(),i=1},point:function(o,c){var l=o>0?q:-q,s=I(o-t);I(s-q)<$?(n.point(t,r=(r+c)/2>0?Y:-Y),n.point(e,r),n.lineEnd(),n.lineStart(),n.point(l,r),n.point(o,r),i=0):e!==l&&s>=q&&(I(t-e)<$&&(t-=e*$),I(o-l)<$&&(o-=l*$),r=rr(t,r,o,c),n.point(e,r),n.lineEnd(),n.lineStart(),n.point(l,r),i=0),n.point(t=o,r=c),e=l},lineEnd:function(){n.lineEnd(),t=r=NaN},clean:function(){return 2-i}}}function rr(n,t,r,e){var i,o,c=S(n-r);return I(c)>$?Nn((S(t)*(o=A(e))*S(r)-S(e)*(i=A(t))*S(n))/(i*o*c)):(t+e)/2}function ir(n,t,r,e){var i;if(n==null)i=r*Y,e.point(-q,i),e.point(0,i),e.point(q,i),e.point(q,0),e.point(q,-i),e.point(0,-i),e.point(-q,-i),e.point(-q,0),e.point(-q,i);else if(I(n[0]-t[0])>$){var o=n[0]<t[0]?q:-q;i=r*o/2,e.point(-o,i),e.point(0,i),e.point(o,i)}else e.point(t[0],t[1])}function or(n){var t=A(n),r=2*z,e=t>0,i=I(t)>$;function o(u,f,h,g){fe(g,n,r,h,u,f)}function c(u,f){return A(u)*A(f)>t}function l(u){var f,h,g,p,w;return{lineStart:function(){p=g=!1,w=1},point:function(m,y){var M=[m,y],v,E=c(m,y),x=e?E?0:a(m,y):E?a(m+(m<0?q:-q),y):0;if(!f&&(p=g=E)&&u.lineStart(),E!==g&&(v=s(f,M),(!v||Fn(f,v)||Fn(M,v))&&(M[2]=1)),E!==g)w=0,E?(u.lineStart(),v=s(M,f),u.point(v[0],v[1])):(v=s(f,M),u.point(v[0],v[1],2),u.lineEnd()),f=v;else if(i&&f&&e^E){var R;!(x&h)&&(R=s(M,f,!0))&&(w=0,e?(u.lineStart(),u.point(R[0][0],R[0][1]),u.point(R[1][0],R[1][1]),u.lineEnd()):(u.point(R[1][0],R[1][1]),u.lineEnd(),u.lineStart(),u.point(R[0][0],R[0][1],3)))}E&&(!f||!Fn(f,M))&&u.point(M[0],M[1]),f=M,g=E,h=x},lineEnd:function(){g&&u.lineEnd(),f=null},clean:function(){return w|(p&&g)<<1}}}function s(u,f,h){var g=hn(u),p=hn(f),w=[1,0,0],m=Yn(g,p),y=In(m,m),M=m[0],v=y-M*M;if(!v)return!h&&u;var E=t*y/v,x=-t*M/v,R=Yn(w,m),k=kn(w,E),C=kn(m,x);nt(k,C);var L=R,G=In(k,L),P=In(L,L),j=G*G-P*(In(k,k)-1);if(!(j<0)){var F=U(j),T=kn(L,(-G-F)/P);if(nt(T,k),T=ot(T),!h)return T;var d=u[0],N=f[0],D=u[1],B=f[1],V;N<d&&(V=d,d=N,N=V);var vn=N-d,b=I(vn-q)<$,en=b||vn<$;if(!b&&B<D&&(V=D,D=B,B=V),en?b?D+B>0^T[1]<(I(T[0]-d)<$?D:B):D<=T[1]&&T[1]<=B:vn>q^(d<=T[0]&&T[0]<=N)){var _=kn(L,(-G+F)/P);return nt(_,k),[T,ot(_)]}}}function a(u,f){var h=e?n:q-n,g=0;return u<-h?g|=1:u>h&&(g|=2),f<-h?g|=4:f>h&&(g|=8),g}return se(c,l,o,e?[0,-n]:[-q,n-q])}function ur(n,t,r,e,i,o){var c=n[0],l=n[1],s=t[0],a=t[1],u=0,f=1,h=s-c,g=a-l,p;if(p=r-c,!(!h&&p>0)){if(p/=h,h<0){if(p<u)return;p<f&&(f=p)}else if(h>0){if(p>f)return;p>u&&(u=p)}if(p=i-c,!(!h&&p<0)){if(p/=h,h<0){if(p>f)return;p>u&&(u=p)}else if(h>0){if(p<u)return;p<f&&(f=p)}if(p=e-l,!(!g&&p>0)){if(p/=g,g<0){if(p<u)return;p<f&&(f=p)}else if(g>0){if(p>f)return;p>u&&(u=p)}if(p=o-l,!(!g&&p<0)){if(p/=g,g<0){if(p>f)return;p>u&&(u=p)}else if(g>0){if(p<u)return;p<f&&(f=p)}return u>0&&(n[0]=c+u*h,n[1]=l+u*g),f<1&&(t[0]=c+f*h,t[1]=l+f*g),!0}}}}}var mn=1e9,Gn=-mn;function fr(n,t,r,e){function i(a,u){return n<=a&&a<=r&&t<=u&&u<=e}function o(a,u,f,h){var g=0,p=0;if(a==null||(g=c(a,f))!==(p=c(u,f))||s(a,u)<0^f>0)do h.point(g===0||g===3?n:r,g>1?e:t);while((g=(g+f+4)%4)!==p);else h.point(u[0],u[1])}function c(a,u){return I(a[0]-n)<$?u>0?0:3:I(a[0]-r)<$?u>0?2:1:I(a[1]-t)<$?u>0?1:0:u>0?3:2}function l(a,u){return s(a.x,u.x)}function s(a,u){var f=c(a,1),h=c(u,1);return f!==h?f-h:f===0?u[1]-a[1]:f===1?a[0]-u[0]:f===2?a[1]-u[1]:u[0]-a[0]}return function(a){var u=a,f=le(),h,g,p,w,m,y,M,v,E,x,R,k={point:C,lineStart:j,lineEnd:F,polygonStart:G,polygonEnd:P};function C(d,N){i(d,N)&&u.point(d,N)}function L(){for(var d=0,N=0,D=g.length;N<D;++N)for(var B=g[N],V=1,vn=B.length,b=B[0],en,_,zn=b[0],fn=b[1];V<vn;++V)en=zn,_=fn,b=B[V],zn=b[0],fn=b[1],_<=e?fn>e&&(zn-en)*(e-_)>(fn-_)*(n-en)&&++d:fn<=e&&(zn-en)*(e-_)<(fn-_)*(n-en)&&--d;return d}function G(){u=f,h=[],g=[],R=!0}function P(){var d=L(),N=R&&d,D=(h=_n(h)).length;(N||D)&&(a.polygonStart(),N&&(a.lineStart(),o(null,null,1,a),a.lineEnd()),D&&ae(h,l,d,o,a),a.polygonEnd()),u=a,h=g=p=null}function j(){k.point=T,g&&g.push(p=[]),x=!0,E=!1,M=v=NaN}function F(){h&&(T(w,m),y&&E&&f.rejoin(),h.push(f.result())),k.point=C,E&&u.lineEnd()}function T(d,N){var D=i(d,N);if(g&&p.push([d,N]),x)w=d,m=N,y=D,x=!1,D&&(u.lineStart(),u.point(d,N));else if(D&&E)u.point(d,N);else{var B=[M=Math.max(Gn,Math.min(mn,M)),v=Math.max(Gn,Math.min(mn,v))],V=[d=Math.max(Gn,Math.min(mn,d)),N=Math.max(Gn,Math.min(mn,N))];ur(B,V,n,t,r,e)?(E||(u.lineStart(),u.point(B[0],B[1])),u.point(V[0],V[1]),D||u.lineEnd(),R=!1):D&&(u.lineStart(),u.point(d,N),R=!1)}M=d,v=N,E=D}return k}}var lt,at,On,Dn,gn={sphere:X,point:X,lineStart:cr,lineEnd:X,polygonStart:X,polygonEnd:X};function cr(){gn.point=ar,gn.lineEnd=lr}function lr(){gn.point=gn.lineEnd=X}function ar(n,t){n*=z,t*=z,at=n,On=S(t),Dn=A(t),gn.point=sr}function sr(n,t){n*=z,t*=z;var r=S(t),e=A(t),i=I(n-at),o=A(i),c=S(i),l=e*c,s=Dn*r-On*e*o,a=On*r+Dn*e*o;lt.add(tn(U(l*l+s*s),a)),at=n,On=r,Dn=e}function hr(n){return lt=new Z,on(n,gn),+lt}var st=[null,null],gr={type:"LineString",coordinates:st};function he(n,t){return st[0]=n,st[1]=t,hr(gr)}function Zt(n,t,r){var e=rn(n,t-$,r).concat(t);return function(i){return e.map(function(o){return[i,o]})}}function Ut(n,t,r){var e=rn(n,t-$,r).concat(t);return function(i){return e.map(function(o){return[o,i]})}}function pr(){var n,t,r,e,i,o,c,l,s=10,a=s,u=90,f=360,h,g,p,w,m=2.5;function y(){return{type:"MultiLineString",coordinates:M()}}function M(){return rn(Ln(e/u)*u,r,u).map(p).concat(rn(Ln(l/f)*f,c,f).map(w)).concat(rn(Ln(t/s)*s,n,s).filter(function(v){return I(v%u)>$}).map(h)).concat(rn(Ln(o/a)*a,i,a).filter(function(v){return I(v%f)>$}).map(g))}return y.lines=function(){return M().map(function(v){return{type:"LineString",coordinates:v}})},y.outline=function(){return{type:"Polygon",coordinates:[p(e).concat(w(c).slice(1),p(r).reverse().slice(1),w(l).reverse().slice(1))]}},y.extent=function(v){return arguments.length?y.extentMajor(v).extentMinor(v):y.extentMinor()},y.extentMajor=function(v){return arguments.length?(e=+v[0][0],r=+v[1][0],l=+v[0][1],c=+v[1][1],e>r&&(v=e,e=r,r=v),l>c&&(v=l,l=c,c=v),y.precision(m)):[[e,l],[r,c]]},y.extentMinor=function(v){return arguments.length?(t=+v[0][0],n=+v[1][0],o=+v[0][1],i=+v[1][1],t>n&&(v=t,t=n,n=v),o>i&&(v=o,o=i,i=v),y.precision(m)):[[t,o],[n,i]]},y.step=function(v){return arguments.length?y.stepMajor(v).stepMinor(v):y.stepMinor()},y.stepMajor=function(v){return arguments.length?(u=+v[0],f=+v[1],y):[u,f]},y.stepMinor=function(v){return arguments.length?(s=+v[0],a=+v[1],y):[s,a]},y.precision=function(v){return arguments.length?(m=+v,h=Zt(o,i,90),g=Ut(t,n,m),p=Zt(l,c,90),w=Ut(e,r,m),y):m},y.extentMajor([[-180,-90+$],[180,90-$]]).extentMinor([[-180,-80-$],[180,80+$]])}function ge(){return pr()()}function pe(n,t){var r=n[0]*z,e=n[1]*z,i=t[0]*z,o=t[1]*z,c=A(e),l=S(e),s=A(o),a=S(o),u=c*A(r),f=c*S(r),h=s*A(i),g=s*S(i),p=2*J(U(kt(o-e)+c*s*kt(i-r))),w=S(p),m=p?function(y){var M=S(y*=p)/w,v=S(p-y)/w,E=v*u+M*h,x=v*f+M*g,R=v*l+M*a;return[tn(x,E)*O,tn(R,U(E*E+x*x))*O]}:function(){return[r*O,e*O]};return m.distance=p,m}var ht=n=>n,et=new Z,gt=new Z,de,ve,pt,dt,nn={point:X,lineStart:X,lineEnd:X,polygonStart:function(){nn.lineStart=dr,nn.lineEnd=mr},polygonEnd:function(){nn.lineStart=nn.lineEnd=nn.point=X,et.add(I(gt)),gt=new Z},result:function(){var n=et/2;return et=new Z,n}};function dr(){nn.point=vr}function vr(n,t){nn.point=me,de=pt=n,ve=dt=t}function me(n,t){gt.add(dt*n-pt*t),pt=n,dt=t}function mr(){me(de,ve)}var pn=1/0,jn=pn,An=-pn,Bn=An,Zn={point:yr,lineStart:X,lineEnd:X,polygonStart:X,polygonEnd:X,result:function(){var n=[[pn,jn],[An,Bn]];return An=Bn=-(jn=pn=1/0),n}};function yr(n,t){n<pn&&(pn=n),n>An&&(An=n),t<jn&&(jn=t),t>Bn&&(Bn=t)}var vt=0,mt=0,yn=0,Un=0,Vn=0,sn=0,yt=0,wt=0,wn=0,ye,we,K,Q,W={point:un,lineStart:Vt,lineEnd:Wt,polygonStart:function(){W.lineStart=Mr,W.lineEnd=Sr},polygonEnd:function(){W.point=un,W.lineStart=Vt,W.lineEnd=Wt},result:function(){var n=wn?[yt/wn,wt/wn]:sn?[Un/sn,Vn/sn]:yn?[vt/yn,mt/yn]:[NaN,NaN];return vt=mt=yn=Un=Vn=sn=yt=wt=wn=0,n}};function un(n,t){vt+=n,mt+=t,++yn}function Vt(){W.point=wr}function wr(n,t){W.point=Er,un(K=n,Q=t)}function Er(n,t){var r=n-K,e=t-Q,i=U(r*r+e*e);Un+=i*(K+n)/2,Vn+=i*(Q+t)/2,sn+=i,un(K=n,Q=t)}function Wt(){W.point=un}function Mr(){W.point=xr}function Sr(){Ee(ye,we)}function xr(n,t){W.point=Ee,un(ye=K=n,we=Q=t)}function Ee(n,t){var r=n-K,e=t-Q,i=U(r*r+e*e);Un+=i*(K+n)/2,Vn+=i*(Q+t)/2,sn+=i,i=Q*n-K*t,yt+=i*(K+n),wt+=i*(Q+t),wn+=i*3,un(K=n,Q=t)}function Me(n){this._context=n}Me.prototype={_radius:4.5,pointRadius:function(n){return this._radius=n,this},polygonStart:function(){this._line=0},polygonEnd:function(){this._line=NaN},lineStart:function(){this._point=0},lineEnd:function(){this._line===0&&this._context.closePath(),this._point=NaN},point:function(n,t){switch(this._point){case 0:{this._context.moveTo(n,t),this._point=1;break}case 1:{this._context.lineTo(n,t);break}default:{this._context.moveTo(n+this._radius,t),this._context.arc(n,t,this._radius,0,H);break}}},result:X};var Et=new Z,rt,Se,xe,En,Mn,$n={point:X,lineStart:function(){$n.point=Pr},lineEnd:function(){rt&&Pe(Se,xe),$n.point=X},polygonStart:function(){rt=!0},polygonEnd:function(){rt=null},result:function(){var n=+Et;return Et=new Z,n}};function Pr(n,t){$n.point=Pe,Se=En=n,xe=Mn=t}function Pe(n,t){En-=n,Mn-=t,Et.add(U(En*En+Mn*Mn)),En=n,Mn=t}var Ht,Wn,Jt,Kt,Hn=class{constructor(t){this._append=t==null?Re:Rr(t),this._radius=4.5,this._=""}pointRadius(t){return this._radius=+t,this}polygonStart(){this._line=0}polygonEnd(){this._line=NaN}lineStart(){this._point=0}lineEnd(){this._line===0&&(this._+="Z"),this._point=NaN}point(t,r){switch(this._point){case 0:{this._append`M${t},${r}`,this._point=1;break}case 1:{this._append`L${t},${r}`;break}default:{if(this._append`M${t},${r}`,this._radius!==Jt||this._append!==Wn){let e=this._radius,i=this._;this._="",this._append`m0,${e}a${e},${e} 0 1,1 0,${-2*e}a${e},${e} 0 1,1 0,${2*e}z`,Jt=e,Wn=this._append,Kt=this._,this._=i}this._+=Kt;break}}}result(){let t=this._;return this._="",t.length?t:null}};function Re(n){let t=1;this._+=n[0];for(let r=n.length;t<r;++t)this._+=arguments[t]+n[t]}function Rr(n){let t=Math.floor(n);if(!(t>=0))throw new RangeError(`invalid digits: ${n}`);if(t>15)return Re;if(t!==Ht){let r=10**t;Ht=t,Wn=function(i){let o=1;this._+=i[0];for(let c=i.length;o<c;++o)this._+=Math.round(arguments[o]*r)/r+i[o]}}return Wn}function Ae(n,t){let r=3,e=4.5,i,o;function c(l){return l&&(typeof e=="function"&&o.pointRadius(+e.apply(this,arguments)),on(l,i(o))),o.result()}return c.area=function(l){return on(l,i(nn)),nn.result()},c.measure=function(l){return on(l,i($n)),$n.result()},c.bounds=function(l){return on(l,i(Zn)),Zn.result()},c.centroid=function(l){return on(l,i(W)),W.result()},c.projection=function(l){return arguments.length?(i=l==null?(n=null,ht):(n=l).stream,c):n},c.context=function(l){return arguments.length?(o=l==null?(t=null,new Hn(r)):new Me(t=l),typeof e!="function"&&o.pointRadius(e),c):t},c.pointRadius=function(l){return arguments.length?(e=typeof l=="function"?l:(o.pointRadius(+l),+l),c):e},c.digits=function(l){if(!arguments.length)return r;if(l==null)r=null;else{let s=Math.floor(l);if(!(s>=0))throw new RangeError(`invalid digits: ${l}`);r=s}return t===null&&(o=new Hn(r)),c},c.projection(n).digits(r).context(t)}function xt(n){return function(t){var r=new Mt;for(var e in n)r[e]=n[e];return r.stream=t,r}}function Mt(){}Mt.prototype={constructor:Mt,point:function(n,t){this.stream.point(n,t)},sphere:function(){this.stream.sphere()},lineStart:function(){this.stream.lineStart()},lineEnd:function(){this.stream.lineEnd()},polygonStart:function(){this.stream.polygonStart()},polygonEnd:function(){this.stream.polygonEnd()}};function Pt(n,t,r){var e=n.clipExtent&&n.clipExtent();return n.scale(150).translate([0,0]),e!=null&&n.clipExtent(null),on(r,n.stream(Zn)),t(Zn.result()),e!=null&&n.clipExtent(e),n}function $e(n,t,r){return Pt(n,function(e){var i=t[1][0]-t[0][0],o=t[1][1]-t[0][1],c=Math.min(i/(e[1][0]-e[0][0]),o/(e[1][1]-e[0][1])),l=+t[0][0]+(i-c*(e[1][0]+e[0][0]))/2,s=+t[0][1]+(o-c*(e[1][1]+e[0][1]))/2;n.scale(150*c).translate([l,s])},r)}function Ar(n,t,r){return $e(n,[[0,0],t],r)}function $r(n,t,r){return Pt(n,function(e){var i=+t,o=i/(e[1][0]-e[0][0]),c=(i-o*(e[1][0]+e[0][0]))/2,l=-o*e[0][1];n.scale(150*o).translate([c,l])},r)}function Nr(n,t,r){return Pt(n,function(e){var i=+t,o=i/(e[1][1]-e[0][1]),c=-o*e[0][0],l=(i-o*(e[1][1]+e[0][1]))/2;n.scale(150*o).translate([c,l])},r)}var Qt=16,qr=A(30*z);function bt(n,t){return+t?Cr(n,t):zr(n)}function zr(n){return xt({point:function(t,r){t=n(t,r),this.stream.point(t[0],t[1])}})}function Cr(n,t){function r(e,i,o,c,l,s,a,u,f,h,g,p,w,m){var y=a-e,M=u-i,v=y*y+M*M;if(v>4*t&&w--){var E=c+h,x=l+g,R=s+p,k=U(E*E+x*x+R*R),C=J(R/=k),L=I(I(R)-1)<$||I(o-f)<$?(o+f)/2:tn(x,E),G=n(L,C),P=G[0],j=G[1],F=P-e,T=j-i,d=M*F-y*T;(d*d/v>t||I((y*F+M*T)/v-.5)>.3||c*h+l*g+s*p<qr)&&(r(e,i,o,c,l,s,P,j,L,E/=k,x/=k,R,w,m),m.point(P,j),r(P,j,L,E,x,R,a,u,f,h,g,p,w,m))}}return function(e){var i,o,c,l,s,a,u,f,h,g,p,w,m={point:y,lineStart:M,lineEnd:E,polygonStart:function(){e.polygonStart(),m.lineStart=x},polygonEnd:function(){e.polygonEnd(),m.lineStart=M}};function y(C,L){C=n(C,L),e.point(C[0],C[1])}function M(){f=NaN,m.point=v,e.lineStart()}function v(C,L){var G=hn([C,L]),P=n(C,L);r(f,h,u,g,p,w,f=P[0],h=P[1],u=C,g=G[0],p=G[1],w=G[2],Qt,e),e.point(f,h)}function E(){m.point=y,e.lineEnd()}function x(){M(),m.point=R,m.lineEnd=k}function R(C,L){v(i=C,L),o=f,c=h,l=g,s=p,a=w,m.point=v}function k(){r(f,h,u,g,p,w,o,c,i,l,s,a,Qt,e),m.lineEnd=E,E()}return m}}var Lr=xt({point:function(n,t){this.stream.point(n*z,t*z)}});function Ir(n){return xt({point:function(t,r){var e=n(t,r);return this.stream.point(e[0],e[1])}})}function kr(n,t,r,e,i){function o(c,l){return c*=e,l*=i,[t+n*c,r-n*l]}return o.invert=function(c,l){return[(c-t)/n*e,(r-l)/n*i]},o}function _t(n,t,r,e,i,o){if(!o)return kr(n,t,r,e,i);var c=A(o),l=S(o),s=c*n,a=l*n,u=c/n,f=l/n,h=(l*r-c*t)/n,g=(l*t+c*r)/n;function p(w,m){return w*=e,m*=i,[s*w-a*m+t,r-a*w-s*m]}return p.invert=function(w,m){return[e*(u*w-f*m+h),i*(g-f*w-u*m)]},p}function Ne(n){return Tr(function(){return n})()}function Tr(n){var t,r=150,e=480,i=250,o=0,c=0,l=0,s=0,a=0,u,f=0,h=1,g=1,p=null,w=Bt,m=null,y,M,v,E=ht,x=.5,R,k,C,L,G;function P(d){return C(d[0]*z,d[1]*z)}function j(d){return d=C.invert(d[0],d[1]),d&&[d[0]*O,d[1]*O]}P.stream=function(d){return L&&G===d?L:L=Lr(Ir(u)(w(R(E(G=d)))))},P.preclip=function(d){return arguments.length?(w=d,p=void 0,T()):w},P.postclip=function(d){return arguments.length?(E=d,m=y=M=v=null,T()):E},P.clipAngle=function(d){return arguments.length?(w=+d?or(p=d*z):(p=null,Bt),T()):p*O},P.clipExtent=function(d){return arguments.length?(E=d==null?(m=y=M=v=null,ht):fr(m=+d[0][0],y=+d[0][1],M=+d[1][0],v=+d[1][1]),T()):m==null?null:[[m,y],[M,v]]},P.scale=function(d){return arguments.length?(r=+d,F()):r},P.translate=function(d){return arguments.length?(e=+d[0],i=+d[1],F()):[e,i]},P.center=function(d){return arguments.length?(o=d[0]%360*z,c=d[1]%360*z,F()):[o*O,c*O]},P.rotate=function(d){return arguments.length?(l=d[0]%360*z,s=d[1]%360*z,a=d.length>2?d[2]%360*z:0,F()):[l*O,s*O,a*O]},P.angle=function(d){return arguments.length?(f=d%360*z,F()):f*O},P.reflectX=function(d){return arguments.length?(h=d?-1:1,F()):h<0},P.reflectY=function(d){return arguments.length?(g=d?-1:1,F()):g<0},P.precision=function(d){return arguments.length?(R=bt(k,x=d*d),T()):U(x)},P.fitExtent=function(d,N){return $e(P,d,N)},P.fitSize=function(d,N){return Ar(P,d,N)},P.fitWidth=function(d,N){return $r(P,d,N)},P.fitHeight=function(d,N){return Nr(P,d,N)};function F(){var d=_t(r,0,0,h,g,f).apply(null,t(o,c)),N=_t(r,e-d[0],i-d[1],h,g,f);return u=St(l,s,a),k=ft(t,N),C=ft(u,k),R=bt(k,x),T()}function T(){return L=G=null,P}return function(){return t=n.apply(this,arguments),P.invert=t.invert&&j,F()}}function qe(n){return function(t,r){var e=A(t),i=A(r),o=n(e*i);return o===1/0?[2,0]:[o*i*S(t),o*S(r)]}}function qn(n){return function(t,r){var e=U(t*t+r*r),i=n(e),o=S(i),c=A(i);return[tn(t*o,e*c),J(e&&r*o/e)]}}var Gr=qe(function(n){return U(2/(1+n))});Gr.invert=qn(function(n){return 2*J(n/2)});var ze=qe(function(n){return(n=oe(n))&&n/S(n)});ze.invert=qn(function(n){return n});function Ce(){return Ne(ze).scale(79.4188).clipAngle(180-.001)}function Fr(n,t){return[n,re(ie((Y+t)/2))]}Fr.invert=function(n,t){return[n,2*Nn(ee(t))-Y]};function ne(n,t){return[n,t]}ne.invert=ne;var Sn=1.340264,xn=-.081106,Pn=893e-6,Rn=.003796,Jn=U(3)/2,Or=12;function Dr(n,t){var r=J(Jn*S(t)),e=r*r,i=e*e*e;return[n*A(r)/(Jn*(Sn+3*xn*e+i*(7*Pn+9*Rn*e))),r*(Sn+xn*e+i*(Pn+Rn*e))]}Dr.invert=function(n,t){for(var r=t,e=r*r,i=e*e*e,o=0,c,l,s;o<Or&&(l=r*(Sn+xn*e+i*(Pn+Rn*e))-t,s=Sn+3*xn*e+i*(7*Pn+9*Rn*e),r-=c=l/s,e=r*r,i=e*e*e,!(I(c)<te));++o);return[Jn*n*(Sn+3*xn*e+i*(7*Pn+9*Rn*e))/A(r),J(S(r)/Jn)]};function Xr(n,t){var r=A(t),e=A(n)*r;return[r*S(n)/e,S(t)/e]}Xr.invert=qn(Nn);function Yr(n,t){var r=t*t,e=r*r;return[n*(.8707-.131979*r+e*(-.013791+e*(.003971*r-.001529*e))),t*(1.007226+r*(.015085+e*(-.044475+.028874*r-.005916*e)))]}Yr.invert=function(n,t){var r=t,e=25,i;do{var o=r*r,c=o*o;r-=i=(r*(1.007226+o*(.015085+c*(-.044475+.028874*o-.005916*c)))-t)/(1.007226+o*(.015085*3+c*(-.044475*7+.028874*9*o-.005916*11*c)))}while(I(i)>$&&--e>0);return[n/(.8707+(o=r*r)*(-.131979+o*(-.013791+o*o*o*(.003971-.001529*o)))),r]};function Le(n,t){return[A(t)*S(n),S(t)]}Le.invert=qn(J);function Ie(){return Ne(Le).scale(249.5).clipAngle(90+$)}function jr(n,t){var r=A(t),e=1+A(n)*r;return[r*S(n)/e,S(t)/e]}jr.invert=qn(function(n){return 2*Nn(n)});function Br(n,t){return[re(ie((Y+t)/2)),-n]}Br.invert=function(n,t){return[-t,2*Nn(ee(n))-Y]};function Rt(n){return n}function Kn(n){if(n==null)return Rt;var t,r,e=n.scale[0],i=n.scale[1],o=n.translate[0],c=n.translate[1];return function(l,s){s||(t=r=0);var a=2,u=l.length,f=new Array(u);for(f[0]=(t+=l[0])*e+o,f[1]=(r+=l[1])*i+c;a<u;)f[a]=l[a],++a;return f}}function ke(n,t){for(var r,e=n.length,i=e-t;i<--e;)r=n[i],n[i++]=n[e],n[e]=r}function At(n,t){return typeof t=="string"&&(t=n.objects[t]),t.type==="GeometryCollection"?{type:"FeatureCollection",features:t.geometries.map(function(r){return Te(n,r)})}:Te(n,t)}function Te(n,t){var r=t.id,e=t.bbox,i=t.properties==null?{}:t.properties,o=dn(n,t);return r==null&&e==null?{type:"Feature",properties:i,geometry:o}:e==null?{type:"Feature",id:r,properties:i,geometry:o}:{type:"Feature",id:r,bbox:e,properties:i,geometry:o}}function dn(n,t){var r=Kn(n.transform),e=n.arcs;function i(u,f){f.length&&f.pop();for(var h=e[u<0?~u:u],g=0,p=h.length;g<p;++g)f.push(r(h[g],g));u<0&&ke(f,p)}function o(u){return r(u)}function c(u){for(var f=[],h=0,g=u.length;h<g;++h)i(u[h],f);return f.length<2&&f.push(f[0]),f}function l(u){for(var f=c(u);f.length<4;)f.push(f[0]);return f}function s(u){return u.map(l)}function a(u){var f=u.type,h;switch(f){case"GeometryCollection":return{type:f,geometries:u.geometries.map(a)};case"Point":h=o(u.coordinates);break;case"MultiPoint":h=u.coordinates.map(o);break;case"LineString":h=c(u.arcs);break;case"MultiLineString":h=u.arcs.map(c);break;case"Polygon":h=s(u.arcs);break;case"MultiPolygon":h=u.arcs.map(s);break;default:return null}return{type:f,coordinates:h}}return a(t)}function Qn(n,t){var r={},e={},i={},o=[],c=-1;t.forEach(function(a,u){var f=n.arcs[a<0?~a:a],h;f.length<3&&!f[1][0]&&!f[1][1]&&(h=t[++c],t[c]=a,t[u]=h)}),t.forEach(function(a){var u=l(a),f=u[0],h=u[1],g,p;if(g=i[f])if(delete i[g.end],g.push(a),g.end=h,p=e[h]){delete e[p.start];var w=p===g?g:g.concat(p);e[w.start=g.start]=i[w.end=p.end]=w}else e[g.start]=i[g.end]=g;else if(g=e[h])if(delete e[g.start],g.unshift(a),g.start=f,p=i[f]){delete i[p.end];var m=p===g?g:p.concat(g);e[m.start=p.start]=i[m.end=g.end]=m}else e[g.start]=i[g.end]=g;else g=[a],e[g.start=f]=i[g.end=h]=g});function l(a){var u=n.arcs[a<0?~a:a],f=u[0],h;return n.transform?(h=[0,0],u.forEach(function(g){h[0]+=g[0],h[1]+=g[1]})):h=u[u.length-1],a<0?[h,f]:[f,h]}function s(a,u){for(var f in a){var h=a[f];delete u[h.start],delete h.start,delete h.end,h.forEach(function(g){r[g<0?~g:g]=1}),o.push(h)}}return s(i,e),s(e,i),t.forEach(function(a){r[a<0?~a:a]||o.push([a])}),o}function $t(n){return dn(n,Ge.apply(this,arguments))}function Ge(n,t,r){var e,i,o;if(arguments.length>1)e=Zr(n,t,r);else for(i=0,e=new Array(o=n.arcs.length);i<o;++i)e[i]=i;return{type:"MultiLineString",arcs:Qn(n,e)}}function Zr(n,t,r){var e=[],i=[],o;function c(f){var h=f<0?~f:f;(i[h]||(i[h]=[])).push({i:f,g:o})}function l(f){f.forEach(c)}function s(f){f.forEach(l)}function a(f){f.forEach(s)}function u(f){switch(o=f,f.type){case"GeometryCollection":f.geometries.forEach(u);break;case"LineString":l(f.arcs);break;case"MultiLineString":case"Polygon":s(f.arcs);break;case"MultiPolygon":a(f.arcs);break}}return u(t),i.forEach(r==null?function(f){e.push(f[0].i)}:function(f){r(f[0].g,f[f.length-1].g)&&e.push(f[0].i)}),e}function Ur(n){for(var t=-1,r=n.length,e,i=n[r-1],o=0;++t<r;)e=i,i=n[t],o+=e[0]*i[1]-e[1]*i[0];return Math.abs(o)}function Nt(n){return dn(n,Fe.apply(this,arguments))}function Fe(n,t){var r={},e=[],i=[];t.forEach(o);function o(s){switch(s.type){case"GeometryCollection":s.geometries.forEach(o);break;case"Polygon":c(s.arcs);break;case"MultiPolygon":s.arcs.forEach(c);break}}function c(s){s.forEach(function(a){a.forEach(function(u){(r[u=u<0?~u:u]||(r[u]=[])).push(s)})}),e.push(s)}function l(s){return Ur(dn(n,{type:"Polygon",arcs:[s]}).coordinates[0])}return e.forEach(function(s){if(!s._){var a=[],u=[s];for(s._=1,i.push(a);s=u.pop();)a.push(s),s.forEach(function(f){f.forEach(function(h){r[h<0?~h:h].forEach(function(g){g._||(g._=1,u.push(g))})})})}}),e.forEach(function(s){delete s._}),{type:"MultiPolygon",arcs:i.map(function(s){var a=[],u;if(s.forEach(function(w){w.forEach(function(m){m.forEach(function(y){r[y<0?~y:y].length<2&&a.push(y)})})}),a=Qn(n,a),(u=a.length)>1)for(var f=1,h=l(a[0]),g,p;f<u;++f)(g=l(a[f]))>h&&(p=a[0],a[0]=a[f],a[f]=p,h=g);return a}).filter(function(s){return s.length>0})}}return Be(Hr);})();
 </script>
 <script>
 'use strict';
@@ -301,6 +306,10 @@ function ingest(f){
     gsAvg=gsAvg==null?f.spd:gsAvg+(f.spd-gsAvg)*k;
   }
   fix=f; gpsErr='';
+  if(!demo.on&&(f.spd!=null?f.spd<15:(f.alt==null||f.alt<2500))&&(f.acc==null||f.acc<300)){ // parked at an airport: that is where this flight departs from
+    let best=null,bd=7; for(const a of AP){if(!a.big&&!HUBS.has(a.i)) continue; const d=gcDist(f.lat,f.lon,a.lat,a.lon); if(d<bd){bd=d;best=a}}
+    if(best&&best!==dest&&best!==origin){origin=best; store.set('origin',best.i); autoPick=null; trail=[]}
+  }
   const last=trail[trail.length-1];
   if(!last||gcDist(last[0],last[1],f.lat,f.lon)>(f.spd>40?8:0.3)){
     if(last&&gcDist(last[0],last[1],f.lat,f.lon)>3000&&!demo.on) trail=[];
@@ -343,13 +352,88 @@ function clock(date,tz,withDay){
 const tzCity=tz=>tz?tz.split('/').pop().replace(/_/g,' '):'';
 const compass=b=>['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(b/22.5)%16];
 
+/* ---------- routes ---------- */
+// Typical airline routings that differ a lot from the direct line. Waypoints are approximate [lat,lon].
+const ROUTES={
+  'HEL-ICN':[
+    {id:'south',name:'South, via Central Asia',short:'south route',pts:[[58.6,24.0],[56.6,23.5],[54.9,23.6],[54.1,23.0],[52.0,22.0],[50.0,21.5],[48.2,21.3],[46.0,23.5],[44.3,26.5],[42.6,28.5],[41.3,33.0],[40.8,38.5],[41.3,42.5],[41.6,45.0],[40.5,49.8],[40.2,53.2],[41.6,60.6],[42.3,69.6],[43.4,77.0],[44.2,80.4],[43.9,87.5],[42.8,93.5],[41.0,100.5],[40.6,107.5],[40.8,111.8],[40.2,116.0],[39.0,118.8],[38.9,121.6],[37.7,124.3]]},
+    {id:'north',name:'North, over the Pole',short:'polar route',pts:[[64.0,26.0],[69.5,25.0],[78.2,16.0],[71.0,-160.0],[64.5,-165.4],[58.0,-172.0],[52.7,174.1],[46.0,160.0],[41.0,147.0],[38.3,141.0],[37.5,137.0],[37.3,131.0]]}
+  ]
+};
+let routeSel=store.get('route','auto'), autoPick=null;
+function routeOptions(){
+  if(!origin||origin===dest) return [];
+  const a=ROUTES[origin.i+'-'+dest.i]; if(a) return a;
+  const b=ROUTES[dest.i+'-'+origin.i]; return b?b.map(r=>Object.assign({},r,{pts:r.pts.slice().reverse()})):[];
+}
+// closest approach of a point to the great-circle segment a->b (a,b as [lat,lon])
+function segInfo(la,lo,a,b){
+  const len=gcDist(a[0],a[1],b[0],b[1]), d13=gcDist(a[0],a[1],la,lo)/RE;
+  const dt=(gcBrg(a[0],a[1],la,lo)-gcBrg(a[0],a[1],b[0],b[1]))*D2R;
+  const xt=Math.asin(Math.max(-1,Math.min(1,Math.sin(d13)*Math.sin(dt))));
+  let at=Math.acos(Math.max(-1,Math.min(1,Math.cos(d13)/Math.cos(xt))))*RE; if(Math.cos(dt)<0) at=-at;
+  if(at<=0) return {d:d13*RE,along:0,len,side:xt>0?1:-1};
+  if(at>=len) return {d:gcDist(b[0],b[1],la,lo),along:len,len,side:xt>0?1:-1};
+  return {d:Math.abs(xt)*RE,along:at,len,side:xt>0?1:-1};
+}
+function routeState(c,pts){
+  let best=null,acc=0; const lens=[];
+  for(let i=0;i<pts.length-1;i++){const s=segInfo(c.lat,c.lon,pts[i],pts[i+1]); lens.push(s.len); if(!best||s.d<best.d-1e-6){best=s; best.leg=i; best.before=acc} acc+=s.len}
+  let rest=0; for(let j=best.leg+1;j<lens.length;j++) rest+=lens[j];
+  const nx=pts[best.leg+1];
+  return {leg:best.leg,remain:gcDist(c.lat,c.lon,nx[0],nx[1])+rest,flown:best.before+best.along,total:acc,off:best.d*best.side,offAbs:best.d};
+}
+function activeRoute(c){
+  const opts=routeOptions(); if(!opts.length||routeSel==='direct') return null;
+  const full=o=>[[origin.lat,origin.lon]].concat(o.pts,[[dest.lat,dest.lon]]);
+  let r=opts.find(o=>o.id===routeSel), auto=false;
+  if(!r){
+    auto=true; r=opts.find(o=>o.id===autoPick)||opts[0];
+    if(c&&gcDist(origin.lat,origin.lon,c.lat,c.lon)>250){ // airborne and away: follow whichever routing the flight is actually on
+      const d=opts.map(o=>routeState(c,full(o)).offAbs), bi=d.indexOf(Math.min.apply(null,d));
+      if(d[bi]<d[opts.indexOf(r)]-80) r=opts[bi];
+    }
+    autoPick=r.id;
+  }
+  return {id:r.id,name:r.name,short:r.short,auto,pts:full(r)};
+}
+// Everything the readouts and the map need to know about the path.
+function navState(c){
+  const route=activeRoute(c), direct=c?gcDist(c.lat,c.lon,dest.lat,dest.lon):null, D=[dest.lat,dest.lon];
+  const n={route,direct,remain:direct,off:null,flown:null,total:null,plan:null,togo:null};
+  if(route){
+    n.plan=route.pts;
+    if(c){const s=routeState(c,route.pts); n.remain=s.remain; n.off=s.off; n.flown=s.flown; n.total=s.total; n.togo=[[c.lat,c.lon]].concat(route.pts.slice(s.leg+1))}
+    else n.togo=route.pts;
+  }else{
+    if(origin&&origin!==dest) n.plan=[[origin.lat,origin.lon],D];
+    if(c){n.togo=[[c.lat,c.lon],D]; if(n.plan){n.off=gcXtk(c.lat,c.lon,origin,dest); n.flown=gcDist(origin.lat,origin.lon,c.lat,c.lon); n.total=n.flown+direct}}
+    else n.togo=n.plan;
+  }
+  return n;
+}
+const lineOf=pts=>({type:'LineString',coordinates:pts.map(p=>[p[1],p[0]])});
+
 /* ---------- map ---------- */
 const cv=$('map'), ctx=cv.getContext('2d');
 const proj=G.geoAzimuthalEquidistant().precision(0.6);
-const geo=G.geoPath(proj,ctx);
+const projG=G.geoOrthographic().precision(0.6).clipAngle(90);
+const geo=G.geoPath(proj,ctx), geoG=G.geoPath(projG,ctx);
 const LAND=G.merge(TOPO,TOPO.objects.countries.geometries);
 const BORDERS=G.mesh(TOPO,TOPO.objects.countries,(a,b)=>a!==b);
 const GRAT=G.geoGraticule10();
+const nightCircle=G.geoCircle().radius(90).precision(3);
+let view=store.get('view','map'), gZoom=1, gFree=false, gC=[60,45], gR=150, lastNav=null;
+const GZOOMS=[1,1.5,2.2,3.3,5,7.5], GLIFT=0.045;
+
+function sunPoint(ms){ // where the sun is overhead, [lon,lat]
+  const n=ms/864e5+2440587.5-2451545, L=280.46+0.9856474*n, g=(357.528+0.9856003*n)*D2R;
+  const lam=(L+1.915*Math.sin(g)+0.02*Math.sin(2*g))*D2R, eps=(23.439-4e-7*n)*D2R;
+  const dec=Math.asin(Math.sin(eps)*Math.sin(lam)), ra=Math.atan2(Math.cos(eps)*Math.sin(lam),Math.cos(lam))*R2D;
+  return [(((ra-(280.46061837+360.98564736629*n))%360)+540)%360-180,dec*R2D];
+}
+function nightShape(){const s=sunPoint(Date.now()); return nightCircle.center([s[0]+180,-s[1]])()}
+
 function activeRange(c){
   const list=RANGES[units];
   if(rangeSel!=='auto') return list.reduce((b,r)=>Math.abs(r-rangeSel)<Math.abs(b-rangeSel)?r:b,list[0]);
@@ -358,14 +442,61 @@ function activeRange(c){
   return list.find(r=>r>=need)||list[list.length-1];
 }
 function stepRange(dir){
+  if(view==='globe'){const i=GZOOMS.indexOf(gZoom); gZoom=GZOOMS[Math.max(0,Math.min(GZOOMS.length-1,i-dir))]; renderAll(); return}
   const list=RANGES[units], cur=activeRange(current()), i=list.indexOf(cur);
   rangeSel=list[Math.max(0,Math.min(list.length-1,i+dir))]; store.set('range',rangeSel); renderAll();
 }
-function drawMap(c){
+
+// airports, most important first, skipping labels that would overlap
+function drawAirports(P,w,h,ctr,rangeKm,boxes){
+  const cand=[];
+  for(const a of AP){
+    const special=a===dest||a===origin, hub=HUBS.has(a.i);
+    if(!special){ if(!hub&&(rangeKm>2600||(!a.big&&rangeKm>520))) continue; }
+    const dk=gcDist(ctr.lat,ctr.lon,a.lat,a.lon); if(!special&&dk>rangeKm*2.6) continue;
+    const xy=P(a.lat,a.lon); if(!xy||xy[0]<-20||xy[0]>w+20||xy[1]<-20||xy[1]>h+20) continue;
+    cand.push({a,xy,dk,tier:a===dest?0:a===origin?1:hub?2:a.big?3:4});
+  }
+  cand.sort((p,q)=>p.tier-q.tier||p.dk-q.dk);
+  const hit=b=>boxes.some(o=>b[0]<o[0]+o[2]&&b[0]+b[2]>o[0]&&b[1]<o[1]+o[3]&&b[1]+b[3]>o[1]);
+  ctx.textBaseline='middle'; let drawn=0;
+  for(const p of cand){
+    const x=p.xy[0], y=p.xy[1], sp=p.tier<2;
+    ctx.font=(sp?'700 13px':'700 11px')+' "B612 Mono",monospace';
+    const tw=ctx.measureText(p.a.i).width, dot=[x-6,y-6,12,12];
+    if(!sp&&hit(dot)) continue;
+    let box=[x+8,y-9,tw+6,18], left=false;
+    if(hit(box)||x+tw+14>w){box=[x-tw-14,y-9,tw+6,18]; left=true}
+    const blocked=hit(box);
+    if(blocked&&!sp) continue;
+    boxes.push(dot);
+    if(!sp&&++drawn>70) break;
+    const col=p.tier===0?'#ff5cf4':p.tier===1?'#58d6ff':p.tier===2?'#c9d0da':'#8a93a1';
+    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=sp?2:1.25;
+    if(p.tier===0){ // destination: waypoint star
+      ctx.beginPath(); for(let i=0;i<8;i++){const r=i%2?3.5:9,a=i*Math.PI/4-Math.PI/2; ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)} ctx.closePath(); ctx.stroke();
+    }else{ctx.beginPath(); ctx.arc(x,y,sp?5:3,0,7); ctx.stroke()}
+    const tx=left?x-(sp?13:9):x+(sp?12:9);
+    ctx.textAlign=left?'right':'left'; ctx.lineWidth=3; ctx.strokeStyle='rgba(4,7,11,.9)'; ctx.lineJoin='round'; ctx.strokeText(p.a.i,tx,y+1); ctx.fillText(p.a.i,tx,y+1); boxes.push(box);
+  }
+}
+function drawAircraft(x,y,angle,stale){
+  ctx.save(); ctx.translate(x,y); ctx.rotate(angle);
+  ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(9,10); ctx.lineTo(0,5); ctx.lineTo(-9,10); ctx.closePath();
+  ctx.fillStyle='#000'; ctx.fill(); ctx.strokeStyle=stale?'#ffb224':'#eef0f3'; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke();
+  ctx.restore();
+}
+const cornerBoxes=(w,h)=>[[0,0,118,62],[w-128,0,128,70],[w/2-48,0,96,50],[0,h-44,110,44],[w-232,h-62,232,62],[w-64,h-118,64,56]];
+
+function drawMap(c,nav){
   const w=cv.clientWidth,h=cv.clientHeight,dpr=Math.min(window.devicePixelRatio||1,3);
   if(!w||!h) return;
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr)}
-  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.setTransform(dpr,0,0,dpr,0,0); ctx.setLineDash([]);
+  if(view==='globe') drawGlobe(c,nav,w,h); else drawFlat(c,nav,w,h);
+}
+
+function drawFlat(c,nav,w,h){
   const trackUp=orient==='track'&&c&&c.trk!=null;
   const ctr=c?c:(origin||dest);
   const cx=w/2, cy=trackUp?h*0.68:h/2+16;
@@ -376,9 +507,10 @@ function drawMap(c){
   const P=(lat,lon)=>proj([lon,lat]);
 
   ctx.fillStyle='#04070b'; ctx.fillRect(0,0,w,h);
-  ctx.beginPath(); geo(LAND); ctx.fillStyle='#161b21'; ctx.fill(); ctx.strokeStyle='#4a5462'; ctx.lineWidth=1; ctx.stroke();
+  ctx.beginPath(); geo(LAND); ctx.fillStyle='#1a2028'; ctx.fill(); ctx.strokeStyle='#4a5462'; ctx.lineWidth=1; ctx.stroke();
   ctx.beginPath(); geo(BORDERS); ctx.strokeStyle='#2c333d'; ctx.lineWidth=1; ctx.stroke();
   if(rangeKm>=400){ctx.beginPath(); geo(GRAT); ctx.strokeStyle='rgba(120,135,155,.16)'; ctx.stroke()}
+  ctx.beginPath(); geo(nightShape()); ctx.fillStyle='rgba(0,0,0,.34)'; ctx.fill(); ctx.strokeStyle='rgba(255,178,36,.28)'; ctx.stroke();
 
   // range rings and compass rose around the aircraft
   ctx.strokeStyle='rgba(238,240,243,.55)'; ctx.lineWidth=1;
@@ -395,66 +527,98 @@ function drawMap(c){
   const halfXY=[cx+ring/2*0.72+4,cy+ring/2*0.72+8];
   ctx.fillText(fmtRing(rangeKm/2),halfXY[0],halfXY[1]);
 
-  // planned line from origin, flown path, then the active leg to the destination
-  if(origin){ctx.beginPath(); geo({type:'LineString',coordinates:[[origin.lon,origin.lat],[dest.lon,dest.lat]]});
-    ctx.strokeStyle='rgba(255,92,244,.4)'; ctx.lineWidth=1.5; ctx.setLineDash([6,6]); ctx.stroke(); ctx.setLineDash([])}
-  if(trail.length>1){ctx.beginPath(); geo({type:'LineString',coordinates:trail.map(p=>[p[1],p[0]]).concat(c?[[c.lon,c.lat]]:[])});
+  // planned path, direct line, flown path, then the path still to fly
+  if(nav.plan){ctx.beginPath(); geo(lineOf(nav.plan)); ctx.strokeStyle='rgba(255,92,244,.42)'; ctx.lineWidth=1.5; ctx.setLineDash([6,6]); ctx.stroke(); ctx.setLineDash([])}
+  if(nav.route&&c){ctx.beginPath(); geo(lineOf([[c.lat,c.lon],[dest.lat,dest.lon]])); ctx.strokeStyle='rgba(255,92,244,.5)'; ctx.lineWidth=1; ctx.setLineDash([1,5]); ctx.stroke(); ctx.setLineDash([])}
+  if(trail.length>1){ctx.beginPath(); geo(lineOf(trail.concat(c?[[c.lat,c.lon]]:[])));
     ctx.strokeStyle='rgba(238,240,243,.75)'; ctx.lineWidth=1.5; ctx.stroke()}
-  if(c){ctx.beginPath(); geo({type:'LineString',coordinates:[[c.lon,c.lat],[dest.lon,dest.lat]]});
-    ctx.strokeStyle='#ff5cf4'; ctx.lineWidth=2.5; ctx.stroke()}
+  if(c&&nav.togo){ctx.beginPath(); geo(lineOf(nav.togo)); ctx.strokeStyle='#ff5cf4'; ctx.lineWidth=2.5; ctx.lineJoin='round'; ctx.stroke()}
   if(c&&c.trk!=null&&c.spd>3){ // where the current track leads
     const a=(c.trk-rot-90)*D2R; ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*(ring-10),cy+Math.sin(a)*(ring-10));
     ctx.strokeStyle='#3fe37a'; ctx.lineWidth=1.25; ctx.setLineDash([2,4]); ctx.stroke(); ctx.setLineDash([])}
 
-  // airports, most important first, skipping labels that would overlap
-  const cand=[];
-  for(const a of AP){
-    const special=a===dest||a===origin, hub=HUBS.has(a.i);
-    if(!special){ if(!hub&&(rangeKm>2600||(!a.big&&rangeKm>520))) continue; }
-    const dk=gcDist(ctr.lat,ctr.lon,a.lat,a.lon); if(!special&&dk>rangeKm*2.6) continue;
-    const xy=P(a.lat,a.lon); if(!xy||xy[0]<-20||xy[0]>w+20||xy[1]<-20||xy[1]>h+20) continue;
-    cand.push({a,xy,dk,tier:a===dest?0:a===origin?1:hub?2:a.big?3:4});
-  }
-  cand.sort((p,q)=>p.tier-q.tier||p.dk-q.dk);
-  const boxes=[[0,0,118,62],[w-128,0,128,58],[w/2-48,0,96,50],[0,h-44,110,44],[w-232,h-62,232,62]];
-  boxes.push([halfXY[0]-2,halfXY[1]-8,64,16],...roseBoxes);
+  const boxes=cornerBoxes(w,h).concat([[halfXY[0]-2,halfXY[1]-8,64,16]],roseBoxes);
   if(c) boxes.push([cx-16,cy-16,32,32]);
-  const hit=b=>boxes.some(o=>b[0]<o[0]+o[2]&&b[0]+b[2]>o[0]&&b[1]<o[1]+o[3]&&b[1]+b[3]>o[1]);
-  ctx.textBaseline='middle'; let drawn=0;
-  for(const p of cand){
-    const [x,y]=p.xy, sp=p.tier<2;
-    ctx.font=(sp?'700 13px':'700 11px')+' "B612 Mono",monospace';
-    const tw=ctx.measureText(p.a.i).width;
-    const dot=[x-6,y-6,12,12];
-    if(!sp&&hit(dot)) continue;
-    let box=[x+8,y-9,tw+6,18], left=false;
-    if(hit(box)||x+tw+14>w){box=[x-tw-14,y-9,tw+6,18]; left=true}
-    const blocked=hit(box);
-    if(blocked&&!sp) continue;
-    boxes.push(dot);
-    if(!sp&&++drawn>70) break;
-    const col=p.tier===0?'#ff5cf4':p.tier===1?'#58d6ff':p.tier===2?'#c9d0da':'#8a93a1';
-    ctx.strokeStyle=col; ctx.fillStyle=col; ctx.lineWidth=sp?2:1.25;
-    if(p.tier===0){ // destination: waypoint star
-      ctx.beginPath(); for(let i=0;i<8;i++){const r=i%2?3.5:9,a=i*Math.PI/4-Math.PI/2; ctx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)} ctx.closePath(); ctx.stroke();
-    }else{ctx.beginPath(); ctx.arc(x,y,sp?5:3,0,7); ctx.stroke()}
-    if(!blocked||sp){ctx.textAlign=left?'right':'left'; ctx.lineWidth=3; ctx.strokeStyle='rgba(4,7,11,.9)'; ctx.lineJoin='round'; ctx.strokeText(p.a.i,left?x-(sp?13:9):x+(sp?12:9),y+1); ctx.fillText(p.a.i,left?x-(sp?13:9):x+(sp?12:9),y+1); boxes.push(box)}
+  drawAirports(P,w,h,ctr,rangeKm,boxes);
+  if(c) drawAircraft(cx,cy,((c.trk==null?0:c.trk)-rot)*D2R,c.stale);
+}
+
+function drawGlobe(c,nav,w,h){
+  const cx=w/2, cy=h/2+14, R=Math.max(60,Math.min(w/2-14,h/2-44))*gZoom; gR=R;
+  if(!gFree){ // follow: look a little ahead of the aircraft so the path to fly is in view
+    const b=c||origin||dest; let p=[b.lat,b.lon];
+    if(c){const d=gcDist(c.lat,c.lon,dest.lat,dest.lon); p=gcDest(c.lat,c.lon,gcBrg(c.lat,c.lon,dest.lat,dest.lon),Math.min(d*0.35,2400/gZoom))}
+    gC=[p[1],Math.max(-80,Math.min(80,p[0]))];
+  }
+  projG.scale(R).translate([cx,cy]).rotate([-gC[0],-gC[1],0]);
+  const rot=G.geoRotation([-gC[0],-gC[1],0]);
+  // orthographic view of a point raised above the surface by `lift` earth radii
+  const L=(lat,lon,lift)=>{const r=rot([lon,lat]),la=r[1]*D2R,lo=r[0]*D2R,x=Math.cos(la)*Math.sin(lo),y=Math.sin(la),z=Math.cos(la)*Math.cos(lo),s=1+lift;
+    return {x:cx+R*x*s,y:cy-R*y*s,z,v:z>0||Math.hypot(x,y)*s>1.003}};
+  const P=(lat,lon)=>{const q=L(lat,lon,0); return q.z>0.06?[q.x,q.y]:null};
+
+  ctx.fillStyle='#000'; ctx.fillRect(0,0,w,h);
+  let g=ctx.createRadialGradient(cx,cy,R*0.97,cx,cy,R*1.1); g.addColorStop(0,'rgba(96,170,255,.42)'); g.addColorStop(1,'rgba(96,170,255,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(cx,cy,R*1.1,0,7); ctx.fill();
+  g=ctx.createRadialGradient(cx-R*0.35,cy-R*0.4,R*0.05,cx,cy,R); g.addColorStop(0,'#14283f'); g.addColorStop(1,'#060c15');
+  ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.fillStyle=g; ctx.fill();
+  ctx.beginPath(); geoG(LAND); ctx.fillStyle='#27303b'; ctx.fill(); ctx.strokeStyle='#5d6979'; ctx.lineWidth=1; ctx.stroke();
+  ctx.beginPath(); geoG(BORDERS); ctx.strokeStyle='#363f4b'; ctx.stroke();
+  ctx.beginPath(); geoG(GRAT); ctx.strokeStyle='rgba(140,160,185,.14)'; ctx.stroke();
+  ctx.beginPath(); geoG(nightShape()); ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fill(); ctx.strokeStyle='rgba(255,178,36,.3)'; ctx.stroke();
+  g=ctx.createRadialGradient(cx,cy,R*0.55,cx,cy,R); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,'rgba(0,0,0,.55)');
+  ctx.beginPath(); ctx.arc(cx,cy,R,0,7); ctx.fillStyle=g; ctx.fill();
+
+  // on the surface: planned path and flown path
+  if(nav.plan){ctx.beginPath(); geoG(lineOf(nav.plan)); ctx.strokeStyle='rgba(255,92,244,.38)'; ctx.lineWidth=1.5; ctx.setLineDash([5,5]); ctx.stroke(); ctx.setLineDash([])}
+  if(trail.length>1){ctx.beginPath(); geoG(lineOf(trail.concat(c?[[c.lat,c.lon]]:[]))); ctx.strokeStyle='rgba(238,240,243,.7)'; ctx.lineWidth=1.5; ctx.stroke()}
+
+  // raised above the surface: the path still to fly, starting at the aircraft's height
+  const acLift=c?GLIFT*Math.max(0,Math.min(1.15,(c.alt!=null?c.alt:(c.spd>80?11000:0))/11000)):0;
+  if(nav.togo){
+    const S=[]; let s=0;
+    for(let i=0;i<nav.togo.length-1;i++){
+      const a=nav.togo[i], b=nav.togo[i+1], len=gcDist(a[0],a[1],b[0],b[1]), n=Math.max(1,Math.ceil(len/70)), f=G.geoInterpolate([a[1],a[0]],[b[1],b[0]]);
+      for(let j=i?1:0;j<=n;j++){const q=f(j/n); S.push([q[1],q[0],s+len*j/n])}
+      s+=len;
+    }
+    const ramp=Math.max(1,Math.min(350,s/3));
+    const lift=d=>Math.max(0,Math.min(GLIFT,acLift+d/ramp*GLIFT,(s-d)/ramp*GLIFT));
+    const stroke=(col,lw)=>{ctx.beginPath(); let pen=false;
+      for(const p of S){const q=L(p[0],p[1],lift(p[2])); if(!q.v){pen=false; continue} if(pen) ctx.lineTo(q.x,q.y); else ctx.moveTo(q.x,q.y); pen=true}
+      ctx.strokeStyle=col; ctx.lineWidth=lw; ctx.lineJoin='round'; ctx.lineCap='round'; ctx.stroke()};
+    stroke('rgba(255,92,244,.22)',7); stroke(c?'#ff5cf4':'rgba(255,92,244,.7)',2.5); ctx.lineCap='butt';
   }
 
-  // aircraft symbol
-  if(c){
-    ctx.save(); ctx.translate(cx,cy); ctx.rotate(((c.trk==null?0:c.trk)-rot)*D2R);
-    ctx.beginPath(); ctx.moveTo(0,-13); ctx.lineTo(9,10); ctx.lineTo(0,5); ctx.lineTo(-9,10); ctx.closePath();
-    ctx.fillStyle='#000'; ctx.fill(); ctx.strokeStyle=c.stale?'#ffb224':'#eef0f3'; ctx.lineWidth=2; ctx.lineJoin='round'; ctx.stroke();
-    ctx.restore();
+  const boxes=cornerBoxes(w,h);
+  let ac=null;
+  if(c){ac=L(c.lat,c.lon,acLift); if(ac.v) boxes.push([ac.x-16,ac.y-16,32,32])}
+  drawAirports(P,w,h,{lat:gC[1],lon:gC[0]},9000/gZoom,boxes);
+  if(ac&&ac.v){
+    const gnd=L(c.lat,c.lon,0);
+    if(gnd.z>0){ctx.beginPath(); ctx.moveTo(gnd.x,gnd.y); ctx.lineTo(ac.x,ac.y); ctx.strokeStyle='rgba(238,240,243,.55)'; ctx.lineWidth=1; ctx.stroke();
+      ctx.beginPath(); ctx.arc(gnd.x,gnd.y,2,0,7); ctx.fillStyle='rgba(238,240,243,.7)'; ctx.fill()}
+    let ang=0;
+    if(c.trk!=null){const a=gcDest(c.lat,c.lon,c.trk,120), q=L(a[0],a[1],acLift); ang=Math.atan2(q.x-ac.x,-(q.y-ac.y))}
+    drawAircraft(ac.x,ac.y,ang,c.stale);
   }
 }
 
+// turn the globe by dragging
+let drag=null, raf=0;
+cv.addEventListener('pointerdown',e=>{if(view!=='globe') return; drag={x:e.clientX,y:e.clientY}; gFree=true; try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const k=R2D/gR; gC=[((gC[0]-(e.clientX-drag.x)*k+540)%360)-180,Math.max(-85,Math.min(85,gC[1]+(e.clientY-drag.y)*k))];
+  drag.x=e.clientX; drag.y=e.clientY;
+  if(!raf) raf=requestAnimationFrame(()=>{raf=0; const c=current(); drawMap(c,lastNav||navState(c))});
+});
+for(const t of ['pointerup','pointercancel']) cv.addEventListener(t,()=>{if(drag){drag=null; renderAll()}});
+
 /* ---------- readouts ---------- */
 function renderAll(){
-  const c=current(), now=new Date();
-  const dk=c?gcDist(c.lat,c.lon,dest.lat,dest.lon):null;
-  const airborne=gsAvg!=null&&gsAvg>40;
+  const c=current(), now=new Date(), nav=navState(c); lastNav=nav;
+  const dk=nav.remain, airborne=gsAvg!=null&&gsAvg>40, U=units==='metric';
 
   set('hCode',dest.i); set('hName',apLabel(dest)); set('dstId',dest.i);
   set('brgL','Bearing to '+dest.i); set('etaL','Arrives at '+dest.i);
@@ -471,19 +635,25 @@ function renderAll(){
   // map corners
   if(c&&c.spd!=null){
     const kmh=c.spd*3.6, kt=kmh/KM_NM;
-    set('gsV',grp(units==='metric'?kmh:kt)); set('gsS',units==='metric'?grp(kt)+' kt':grp(kmh)+' km/h');
+    set('gsV',grp(U?kmh:kt)); set('gsS',U?grp(kt)+' kt':grp(kmh)+' km/h');
   }else{set('gsV','---'); set('gsS','')}
-  set('gsU',units==='metric'?'km/h':'kt');
+  set('gsU',U?'km/h':'kt');
   set('trkV',c&&c.trk!=null&&c.spd>3?String(Math.round(c.trk)%360).padStart(3,'0')+'°':'---°');
-  set('dstV',dk!=null?fmtDist(dk,false):'---'); set('dstU',units==='metric'?'km':'NM');
-  const rk=activeRange(c); set('rngV',fmtRing(rk)); set('rngS',rangeSel==='auto'?'ring, fitted to '+dest.i:'ring radius');
-  $('bFit').classList.toggle('on',rangeSel==='auto');
-  set('bOrient',orient==='track'?'TRK↑':'N↑'); $('bOrient').classList.toggle('on',orient==='track');
+  set('dstV',dk!=null?fmtDist(dk,false):'---'); set('dstU',U?'km':'NM');
+  set('dstS',nav.route?(c?'direct '+fmtDist(nav.direct):nav.route.short):'');
+  const globe=view==='globe';
+  if(globe){set('rngV','Globe'); set('rngS',gFree?'turned by hand':'following the aircraft')}
+  else{set('rngV',fmtRing(activeRange(c))); set('rngS',rangeSel==='auto'?'ring, fitted to '+dest.i:'ring radius')}
+  $('bFit').classList.toggle('on',globe?!gFree:rangeSel==='auto'); set('bFit',globe?'Follow':'Fit');
+  $('bOrient').hidden=globe; set('bOrient',orient==='track'?'TRK↑':'N↑'); $('bOrient').classList.toggle('on',orient==='track');
+  set('bView',globe?'2D':'3D'); $('bView').classList.toggle('on',globe);
+  cv.style.touchAction=globe?'none':'manipulation';
 
   // arrival
   if(dk!=null&&airborne){
     const ete=dk/(gsAvg*3.6)*3600, eta=new Date(now.getTime()+ete*1000);
-    const em=Math.max(1,Math.round(ete/60)); $('eteV').innerHTML=(em>=60?Math.floor(em/60)+'<i>h</i>'+p2(em%60):em)+'<i>min</i>'; set('eteS','at '+grp(units==='metric'?gsAvg*3.6:gsAvg*3.6/KM_NM)+(units==='metric'?' km/h':' kt')+' average');
+    const em=Math.max(1,Math.round(ete/60)); $('eteV').innerHTML=(em>=60?Math.floor(em/60)+'<i>h</i>'+p2(em%60):em)+'<i>min</i>';
+    set('eteS',grp(U?gsAvg*3.6:gsAvg*3.6/KM_NM)+(U?' km/h':' kt')+(nav.route?', '+nav.route.short:' average'));
     set('etaV',clock(eta,dest.tz||'UTC',false)); set('etaS',clock(eta,dest.tz||'UTC',true).split(' ')[0]+', '+(dest.tz?tzCity(dest.tz)+' time':'UTC'));
     set('etaS2',clock(eta,undefined,false)+' phone time');
   }else{
@@ -493,33 +663,35 @@ function renderAll(){
   // secondary figures
   if(c&&c.alt!=null){
     const ft=c.alt/M_FT, sM=grp(c.alt)+' m', sF=grp(Math.round(ft/100)*100)+' ft';
-    set('altV',units==='metric'?sM:sF); set('altS',units==='metric'?sF:sM);
-  }else{set('altV','--'); set('altS',c?'No altitude from GPS':'\u00a0')}
+    set('altV',U?sM:sF); set('altS',U?sF:sM);
+  }else{set('altV','--'); set('altS',c?'No altitude from GPS':' ')}
   if(c&&vsAvg!=null&&!c.stale){
     const mm=vsAvg*60, fpm=mm/M_FT, level=Math.abs(mm)<60, ar=mm>0?'↑ ':'↓ ';
     const sM=grp(Math.round(Math.abs(mm)/10)*10)+' m/min', sF=grp(Math.round(Math.abs(fpm)/50)*50)+' ft/min';
-    set('vsV',level?'Level':ar+(units==='metric'?sM:sF)); set('vsS',level?'\u00a0':units==='metric'?sF:sM);
-  }else{set('vsV','--'); set('vsS','\u00a0')}
+    set('vsV',level?'Level':ar+(U?sM:sF)); set('vsS',level?' ':U?sF:sM);
+  }else{set('vsV','--'); set('vsS',' ')}
   if(c){
     const b=gcBrg(c.lat,c.lon,dest.lat,dest.lon);
     set('brgV',String(Math.round(b)%360).padStart(3,'0')+'° '+compass(b));
-    if(c.trk!=null&&c.spd>3){const d=angDiff(c.trk,b), a=Math.abs(Math.round(d)); set('brgS',a<2?'Heading straight at it':'Track '+a+'° '+(d>0?'right':'left')+' of it')}
-    else set('brgS',' ');
+    set('brgS',fmtDist(nav.direct)+' in a straight line');
   }else{set('brgV','--'); set('brgS',' ')}
-  if(c&&origin&&origin!==dest){
-    const x=gcXtk(c.lat,c.lon,origin,dest); set('xtkV',Math.abs(x)<1?'On it':fmtDist(Math.abs(x))+(x>0?' right':' left')); set('xtkS',origin.i+' to '+dest.i);
+  set('xtkL',nav.route?'Off the route':'Off the direct line');
+  if(c&&nav.off!=null){
+    const x=nav.off; set('xtkV',Math.abs(x)<1?'On it':fmtDist(Math.abs(x))+(x>0?' right':' left')); set('xtkS',nav.route?nav.route.name:origin.i+' to '+dest.i);
   }else{set('xtkV','--'); set('xtkS',origin?' ':'Set departure below')}
 
   // progress along the trip
   const pg=$('prog'); pg.hidden=!(origin&&origin!==dest);
   if(!pg.hidden){
     set('pO',origin.i); set('pD',dest.i);
-    const total=gcDist(origin.lat,origin.lon,dest.lat,dest.lon);
-    if(c){
-      const flown=gcDist(origin.lat,origin.lon,c.lat,c.lon), f=Math.max(0,Math.min(1,flown/(flown+dk)));
+    if(c&&nav.total){
+      const f=Math.max(0,Math.min(1,nav.flown/nav.total));
       $('pFill').style.width=$('pDot').style.left=(f*100).toFixed(1)+'%'; $('pDot').hidden=false;
-      set('pFlown',fmtDist(flown)+' from '+origin.i); set('pTotal',Math.round(f*100)+'% of the way');
-    }else{$('pFill').style.width='0'; $('pDot').hidden=true; set('pFlown',fmtDist(total)+' direct'); set('pTotal','')}
+      set('pFlown',fmtDist(nav.flown)+' from '+origin.i); set('pTotal',Math.round(f*100)+'% of the way');
+    }else{
+      const pl=nav.plan||[]; let t=0; for(let i=0;i<pl.length-1;i++) t+=gcDist(pl[i][0],pl[i][1],pl[i+1][0],pl[i+1][1]);
+      $('pFill').style.width='0'; $('pDot').hidden=true; set('pFlown',fmtDist(t)+(nav.route?' on the '+nav.route.short:' direct')); set('pTotal','');
+    }
   }
 
   // position and clocks
@@ -543,9 +715,11 @@ function renderAll(){
   }
 
   set('sOrigin','Departed from: '+(origin?origin.i:'not set'));
-  set('sUnits','Units: '+(units==='metric'?'metric':'aviation'));
+  const ro=routeOptions(); $('sRoute').hidden=!ro.length;
+  if(ro.length) set('sRoute','Route: '+(routeSel==='direct'?'direct line':nav.route?(nav.route.auto?'auto, ':'')+nav.route.name:'direct line'));
+  set('sUnits','Units: '+(U?'metric':'aviation'));
   set('sDemo',demo.on?'Stop demo flight':'Run demo flight'); $('sDemo').classList.toggle('on',demo.on);
-  drawMap(c);
+  drawMap(c,nav);
 }
 
 /* ---------- airport picker ---------- */
@@ -587,12 +761,20 @@ function pick(a){
 function demoToggle(){
   if(demo.on){clearInterval(demo.timer); demo.on=false; trail=demo.saved||[]; fix=null; hist=[]; gsAvg=vsAvg=null; renderAll(); return}
   demo.a=origin&&origin!==dest?origin:(dest===BY.FRA?BY.GOT:BY.FRA);
-  demo.total=gcDist(demo.a.lat,demo.a.lon,dest.lat,dest.lon); demo.s=demo.total*0.04;
   demo.saved=trail; trail=[]; fix=null; hist=[]; gsAvg=vsAvg=null; demo.on=true;
+  const r=origin&&origin!==dest?activeRoute(null):null;
+  demo.pts=r?r.pts:[[demo.a.lat,demo.a.lon],[dest.lat,dest.lon]];
+  demo.total=0; for(let i=0;i<demo.pts.length-1;i++) demo.total+=gcDist(demo.pts[i][0],demo.pts[i][1],demo.pts[i+1][0],demo.pts[i+1][1]);
+  demo.s=demo.total*0.04;
   const tick=()=>{
-    const b0=gcBrg(demo.a.lat,demo.a.lon,dest.lat,dest.lon), [la,lo]=gcDest(demo.a.lat,demo.a.lon,b0,demo.s);
+    let d=demo.s, p=null;
+    for(let i=0;i<demo.pts.length-1&&!p;i++){
+      const u=demo.pts[i], v=demo.pts[i+1], len=gcDist(u[0],u[1],v[0],v[1]);
+      if(d<=len||i===demo.pts.length-2){const q=gcDest(u[0],u[1],gcBrg(u[0],u[1],v[0],v[1]),Math.min(d,len-0.5)); p={lat:q[0],lon:q[1],trk:gcBrg(q[0],q[1],v[0],v[1])}}
+      d-=len;
+    }
     const left=demo.total-demo.s, alt=Math.min(11300,demo.s*45,left*40)+30;
-    ingest({lat:la,lon:lo,alt,acc:8,spd:left<8?70:252,trk:gcBrg(la,lo,dest.lat,dest.lon),t:Date.now()});
+    ingest({lat:p.lat,lon:p.lon,alt,acc:8,spd:left<8?70:252,trk:p.trk,t:Date.now()});
     demo.s=Math.min(demo.total-2,demo.s+0.252*40);
   };
   tick(); demo.timer=setInterval(tick,1000);
@@ -618,7 +800,9 @@ $('shX').onclick=()=>{$('sheet').hidden=true};
 $('shQ').oninput=fillResults;
 $('bIn').onclick=()=>stepRange(-1);
 $('bOut').onclick=()=>stepRange(1);
-$('bFit').onclick=()=>{rangeSel='auto'; store.set('range','auto'); renderAll()};
+$('bFit').onclick=()=>{if(view==='globe'){gFree=false; gZoom=1}else{rangeSel='auto'; store.set('range','auto')} renderAll()};
+$('bView').onclick=()=>{view=view==='globe'?'map':'globe'; store.set('view',view); gFree=false; renderAll()};
+$('sRoute').onclick=()=>{const ids=['auto'].concat(routeOptions().map(o=>o.id),['direct']); routeSel=ids[(Math.max(0,ids.indexOf(routeSel))+1)%ids.length]; store.set('route',routeSel); renderAll()};
 $('bOrient').onclick=()=>{orient=orient==='track'?'north':'track'; store.set('orient',orient); renderAll()};
 $('sUnits').onclick=()=>{units=units==='metric'?'aviation':'metric'; store.set('units',units); if(rangeSel!=='auto') rangeSel=activeRange(current()); renderAll()};
 $('sWake').onclick=()=>setWake(!wake);
@@ -630,11 +814,15 @@ window.addEventListener('pagehide',()=>{if(!demo.on) store.set('trail',trail)});
 setInterval(renderAll,1000);
 
 // offline copy
+const VERSION=3;
+$('verNote').textContent='Version '+VERSION;
 (function(){
   const n=$('offNote');
   const no=t=>{n.className='note warn'; n.textContent=t};
   if(!('serviceWorker' in navigator)||!window.isSecureContext||!/^https?:$/.test(location.protocol)){
     no('Not saved for offline use. Open this page from an https address, with sw.js next to it, to keep it on the phone.'); return}
+  const hadCtl=!!navigator.serviceWorker.controller; let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl&&!reloaded){reloaded=true; location.reload()}});
   navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(()=>caches.match(location.href,{ignoreSearch:true}))
     .then(hit=>{if(hit){n.className='note ok'; n.textContent='Saved on this phone. It opens without a connection.'}
       else setTimeout(()=>caches.match(location.href,{ignoreSearch:true}).then(h=>h?(n.className='note ok',n.textContent='Saved on this phone. It opens without a connection.'):no('Not saved for offline use yet. Reload once while online.')),1500)})

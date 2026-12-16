@@ -4,7 +4,9 @@ Offline GPS readout for a window seat: moving map, ground speed, track, altitude
 
 Open the page once while online, allow location, then add it to the Home Screen. After that it opens with no connection. Everything is in `index.html`; `sw.js` keeps it cached.
 
-Not for real navigation. Distance and arrival time assume a straight great-circle path at the current ground speed.
+Flat map and 3D globe views. Helsinki to Seoul has Finnair's two usual routings around Russian airspace built in (south via Central Asia, north over the Pole) as approximate waypoints; the app follows whichever one the flight is on. Other city pairs use the straight great-circle line.
+
+Not for real navigation.
 
 ## Data and libraries bundled in the page
 
