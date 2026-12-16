@@ -223,6 +223,7 @@ h2{font:700 14px/1.2 var(--ui);margin:16px 0 6px;color:var(--text)}
       <button id="sRoute" hidden>Route: auto</button>
       <button id="sUnits">Units: metric</button>
       <button id="sWake">Keep screen on</button>
+      <button id="sSens">Horizon sensors: only in horizon view</button>
       <button id="sDemo">Run demo flight</button>
       <button id="sTrail">Clear flown path</button>
     </div>
@@ -622,31 +623,34 @@ function renderPredict(c,nav,now){
 
 /* ---------- attitude (artificial horizon) ---------- */
 // Phone motion sensors give pitch and bank relative to the moment "Level" was tapped. Without them, GPS turn rate and climb angle stand in.
-const att={ok:false,on:false,R:null,ref:null,pitch:0,roll:0,t:0,err:''};
+const att={ok:false,on:false,R:null,ref:store.get('attref',null),pitch:0,roll:0,t:0,err:''}; // the level reference is saved, so it survives closing the app
+let attAlways=store.get('attAlways',false);
 let turnAvg=null;
 function attMatrix(a,b,g){const cA=Math.cos(a),sA=Math.sin(a),cB=Math.cos(b),sB=Math.sin(b),cG=Math.cos(g),sG=Math.sin(g);
   return [[cA*cG-sA*sB*sG,-cB*sA,cG*sA*sB+cA*sG],[cG*sA+cA*sB*sG,cA*cB,sA*sG-cA*cG*sB],[-cB*sG,sB,cB*cG]]}
 const mv=(M,v)=>[M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]];
 const mtv=(M,v)=>[M[0][0]*v[0]+M[1][0]*v[1]+M[2][0]*v[2],M[0][1]*v[0]+M[1][1]*v[1]+M[2][1]*v[2],M[0][2]*v[0]+M[1][2]*v[1]+M[2][2]*v[2]];
 function attLevel(){ // take the aircraft as level now, nose where the back of the phone (or its top edge, if lying flat) points
-  if(!att.R) return; const R=att.R; let f=mv(R,[0,0,-1]); if(Math.hypot(f[0],f[1])<0.5) f=mv(R,[0,1,0]);
+  if(!att.R){att.wantLevel=true; return} att.wantLevel=false; const R=att.R; let f=mv(R,[0,0,-1]); if(Math.hypot(f[0],f[1])<0.5) f=mv(R,[0,1,0]);
   const n=Math.hypot(f[0],f[1])||1, F=[f[0]/n,f[1]/n,0];
-  att.ref={f:mtv(R,F),r:mtv(R,[F[1],-F[0],0]),u:mtv(R,[0,0,1])};
+  att.ref={f:mtv(R,F),r:mtv(R,[F[1],-F[0],0]),u:mtv(R,[0,0,1])}; store.set('attref',att.ref);
 }
 function onOrient(e){
   if(e.beta==null||e.gamma==null) return;
-  att.R=attMatrix((e.alpha||0)*D2R,e.beta*D2R,e.gamma*D2R); if(!att.ref) attLevel();
+  att.R=attMatrix((e.alpha||0)*D2R,e.beta*D2R,e.gamma*D2R); if(!att.ref||att.wantLevel) attLevel();
   const F=mv(att.R,att.ref.f), Rt=mv(att.R,att.ref.r), U=mv(att.R,att.ref.u);
   att.pitch=Math.asin(Math.max(-1,Math.min(1,F[2])))*R2D; att.roll=Math.atan2(-Rt[2],U[2])*R2D; att.ok=true; att.t=Date.now();
   if(view==='adi'&&!raf) raf=requestAnimationFrame(()=>{raf=0; const c=current(); drawMap(c,lastNav||navState(c))});
 }
-function attStart(){
+function attGo(){if(att.on) return; att.on=true; att.err=''; window.addEventListener('deviceorientation',onOrient)}
+function attStop(){if(!att.on) return; att.on=false; att.ok=false; att.R=null; window.removeEventListener('deviceorientation',onOrient)}
+function attStart(quiet){
   if(att.on) return;
   if(typeof DeviceOrientationEvent==='undefined'){att.err='no motion sensor here'; return}
-  const go=()=>{att.on=true; att.err=''; window.addEventListener('deviceorientation',onOrient)};
+  if(att.granted){attGo(); return}
   try{
-    if(typeof DeviceOrientationEvent.requestPermission==='function') DeviceOrientationEvent.requestPermission().then(p=>{if(p==='granted') go(); else att.err='motion access not allowed'; renderAll()}).catch(()=>{att.err='motion access not allowed'; renderAll()});
-    else go();
+    if(typeof DeviceOrientationEvent.requestPermission==='function') DeviceOrientationEvent.requestPermission().then(p=>{if(p==='granted'){att.granted=true; if(view==='adi'||attAlways) attGo()} else if(!quiet) att.err='motion access not allowed'; renderAll()}).catch(()=>{if(!quiet) att.err='motion access not allowed'; renderAll()});
+    else{att.granted=true; attGo()}
   }catch(e){att.err='motion sensor did not start'}
 }
 function attNow(c){
@@ -875,7 +879,7 @@ function drawGlobe(c,nav,w,h){
 
 // turn the globe by dragging
 let drag=null, raf=0;
-cv.addEventListener('pointerdown',e=>{if(view!=='globe') return; drag={x:e.clientX,y:e.clientY}; gFree=true; try{cv.setPointerCapture(e.pointerId)}catch(_){}});
+cv.addEventListener('pointerdown',e=>{if(view==='adi'){attStart(); return} if(view!=='globe') return; drag={x:e.clientX,y:e.clientY}; gFree=true; try{cv.setPointerCapture(e.pointerId)}catch(_){}});
 cv.addEventListener('pointermove',e=>{
   if(!drag) return;
   const k=R2D/gR; gC=[((gC[0]-(e.clientX-drag.x)*k+540)%360)-180,Math.max(-85,Math.min(85,gC[1]+(e.clientY-drag.y)*k))];
@@ -915,7 +919,7 @@ function renderAll(){
   const adi=view==='adi';
   if(adi){const a=attNow(c), rr=Math.round(a.roll), pp=Math.round(a.pitch);
     set('rngV',(rr?Math.abs(rr)+'° '+(rr>0?'right':'left'):'Wings level')+', '+(pp?Math.abs(pp)+'° '+(pp>0?'up':'down'):'level'));
-    set('rngS',a.live?'phone sensors'+(c&&Math.abs(a.gb)>=2?', GPS turn says '+Math.abs(Math.round(a.gb))+'° '+(a.gb>0?'right':'left'):''):'from GPS turn and climb'+(att.err?' ('+att.err+')':att.on?'':', tap Level for sensors'))}
+    set('rngS',a.live?'phone sensors, level saved'+(c&&Math.abs(a.gb)>=2?', GPS turn says '+Math.abs(Math.round(a.gb))+'° '+(a.gb>0?'right':'left'):''):'from GPS turn and climb'+(att.err?' ('+att.err+')':att.on?'':', tap the horizon to start sensors'))}
   else if(globe){set('rngV','Globe'); set('rngS',gFree?'turned by hand':'following the aircraft')}
   else{set('rngV',fmtRing(activeRange(c))); set('rngS',rangeSel==='auto'?'ring, fitted to '+dest.i:'ring radius')}
   $('bFit').classList.toggle('on',adi?false:globe?!gFree:rangeSel==='auto'); set('bFit',adi?'Level':globe?'Follow':'Fit');
@@ -996,6 +1000,7 @@ function renderAll(){
   const ro=routeOptions(); $('sRoute').hidden=!ro.length;
   if(ro.length) set('sRoute','Route: '+(routeSel==='direct'?'direct line':nav.route?(nav.route.auto?'auto, ':'')+nav.route.name:'direct line'));
   set('sUnits','Units: '+(U?'metric':'aviation'));
+  set('sSens','Horizon sensors: '+(attAlways?'always on':'only in horizon view')); $('sSens').classList.toggle('on',attAlways);
   set('sDemo',demo.on?'Stop demo flight':'Run demo flight'); $('sDemo').classList.toggle('on',demo.on);
   drawMap(c,nav);
 }
@@ -1070,7 +1075,7 @@ async function setWake(on){
   paintWake();
 }
 function paintWake(){$('sWake').classList.toggle('on',!!wake); $('sWake').textContent=wake?'Screen stays on':'Keep screen on'}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantWake&&!wake) setWake(true); renderAll()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(wantWake&&!wake) setWake(true); if((view==='adi'||attAlways)&&att.granted) attGo(); renderAll()} else attStop()});
 
 /* ---------- wiring ---------- */
 $('destBtn').onclick=()=>openPicker('dest');
@@ -1080,12 +1085,13 @@ $('shQ').oninput=fillResults;
 $('bIn').onclick=()=>stepRange(-1);
 $('bOut').onclick=()=>stepRange(1);
 $('bFit').onclick=()=>{if(view==='adi'){attStart(); attLevel()}else if(view==='globe'){gFree=false; gZoom=1}else{rangeSel='auto'; store.set('range','auto')} renderAll()};
-$('bView').onclick=()=>{view=view==='map'?'globe':view==='globe'?'adi':'map'; store.set('view',view); gFree=false; if(view==='adi') attStart(); renderAll()};
+$('bView').onclick=()=>{view=view==='map'?'globe':view==='globe'?'adi':'map'; store.set('view',view); gFree=false; if(view==='adi') attStart(); else if(!attAlways) attStop(); renderAll()};
 $('sRoute').onclick=()=>{const ids=['auto'].concat(routeOptions().map(o=>o.id),['direct']); routeSel=ids[(Math.max(0,ids.indexOf(routeSel))+1)%ids.length]; store.set('route',routeSel); renderAll()};
 $('bOrient').onclick=()=>{orient=orient==='track'?'north':'track'; store.set('orient',orient); renderAll()};
 $('sUnits').onclick=()=>{units=units==='metric'?'aviation':'metric'; store.set('units',units); if(rangeSel!=='auto') rangeSel=activeRange(current()); renderAll()};
 $('sWake').onclick=()=>setWake(!wake);
 $('sDemo').onclick=demoToggle;
+$('sSens').onclick=()=>{attAlways=!attAlways; store.set('attAlways',attAlways); if(attAlways) attStart(); else if(view!=='adi') attStop(); renderAll()};
 $('pT').value=store.get('ptime','22:45');
 $('pT').onchange=()=>{store.set('ptime',$('pT').value); predKey=''; renderAll()};
 $('pZ').onchange=()=>{store.set('ptz',$('pZ').value); predKey=''; renderAll()};
@@ -1097,7 +1103,7 @@ window.addEventListener('pagehide',()=>{if(!demo.on) store.set('trail',trail)});
 setInterval(renderAll,1000);
 
 // offline copy
-const VERSION=5;
+const VERSION=6;
 $('verNote').textContent='Version '+VERSION;
 (function(){
   const n=$('offNote');
@@ -1113,6 +1119,7 @@ $('verNote').textContent='Version '+VERSION;
 })();
 
 if(wantWake) setWake(true);
+if(view==='adi'||attAlways) attStart(true);
 startGps();
 renderAll();
 if(document.fonts&&document.fonts.ready) document.fonts.ready.then(renderAll);
