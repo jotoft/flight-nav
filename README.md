@@ -6,6 +6,8 @@ Open the page once while online, allow location, then add it to the Home Screen.
 
 Flat map and 3D globe views. Helsinki to Seoul has Finnair's two usual routings around Russian airspace built in (south via Central Asia, north over the Pole) as approximate waypoints; the app follows whichever one the flight is on. Other city pairs use the straight great-circle line.
 
+A journey of several flights can be tracked end to end: the app works out which leg you are on, whether you are parked at an airport or flying, how much connection time is left, and where you will be at a chosen clock time.
+
 Not for real navigation.
 
 ## Data and libraries bundled in the page
